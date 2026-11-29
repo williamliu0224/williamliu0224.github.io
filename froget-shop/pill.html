@@ -58,7 +58,7 @@ img{display:block}
 .pill-dark{background:var(--ink-line);color:var(--white)} .pill-dark:hover{background:var(--ink-900)}
 .tag{height:40px;padding:6px 16px;display:inline-flex;align-items:center;border:1px solid var(--ink-900);border-radius:var(--radius-pill);background:var(--lime-50);font-size:var(--fs-16);letter-spacing:var(--ls-ui);transition:background-color .2s,transform .3s ease-out}
 .tag:hover{background:var(--lime-300);transform:translateY(-2px) scale(1.03)}
-.shop-heading{font-size:clamp(var(--fs-28),2.31vw,var(--fs-40));font-weight:500;line-height:var(--lh-tight);letter-spacing:var(--ls-heading)}
+.shop-heading{font-size:var(--fs-28);font-weight:400;line-height:var(--lh-tight);letter-spacing:.08em}   /* 區塊小標統一：28px 細體 */
 
 /* ===== 00 開場：跑馬燈 ===== */
 .hero{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vh,24px);padding:clamp(48px,8vh,88px) 0 clamp(40px,7vh,72px);
@@ -102,14 +102,14 @@ img{display:block}
 
 /* ===== 02 產品說明（對應網站的 04 規格：淺灰底、粉紅標題、白卡細框） ===== */
 .sheet-wrap{background:var(--white);padding:112px 10.19% 120px}   /* 上下多留一點白 */
-.sheet-title{color:var(--pink-title)}
+.sheet-title{color:var(--ink-900)}
 .sheet-lead{margin-top:14px;font-size:var(--fs-20);font-weight:500;letter-spacing:var(--ls-title);color:var(--ink-800)}
 .num-cards{margin-top:clamp(32px,4vw,56px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,1.8vw,28px)}
 .num-card{background:var(--white);border:1px solid var(--ink-line);border-radius:var(--radius-lg);padding:clamp(28px,2.4vw,40px) clamp(22px,1.9vw,32px);min-height:clamp(300px,28vw,420px)}
 .num-card .num{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
 .num-card .num b{font-size:clamp(38px,5.6vw,65px);   /* 與青蛙貼布頁統一：大螢幕 65、平板以下 52 */ font-weight:400;line-height:1;color:var(--lime-500);letter-spacing:0}
 .num-card .num span{font-size:clamp(var(--fs-20),1.9vw,var(--fs-28));color:var(--ink-600);letter-spacing:var(--ls-title)}
-.num-card h3{margin-top:clamp(22px,2.2vw,36px);font-size:clamp(var(--fs-20),1.7vw,var(--fs-28));font-weight:500;line-height:var(--lh-snug);letter-spacing:var(--ls-title);color:var(--ink-900,#1b1c1e)}
+.num-card h3{margin-top:clamp(22px,2.2vw,36px);font-size:clamp(var(--fs-20),1.7vw,var(--fs-28));font-weight:400;line-height:var(--lh-snug);letter-spacing:.08em;color:var(--ink-900,#1b1c1e)}
 .num-card p{margin-top:clamp(16px,1.8vw,26px);font-size:clamp(var(--fs-14),1.05vw,var(--fs-16));line-height:1.9;letter-spacing:var(--ls-body);color:var(--ink-600)}
 .num-card .lines span{display:block}
 /* 滑鼠經過：卡片抖一抖（數字也跟著跳一下）；觸控裝置與「減少動態」不播 */
@@ -141,7 +141,7 @@ img{display:block}
 .frogs img.hype.on{animation:hop 1.2s ease-in-out infinite}
 @keyframes hop{0%,100%{transform:translateY(-50%) rotate(-2deg)}50%{transform:translateY(calc(-50% - 14px)) rotate(2deg)}}
 .stage-head{position:absolute;z-index:2;top:5vh;left:10.19%;right:10.19%;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;pointer-events:none}
-.stage-title{color:var(--pink-title)}
+.stage-title{color:var(--ink-900)}
 .frog-cap{display:inline-block;margin-top:16px;padding:4px 12px;border:1px solid var(--ink-line);border-radius:var(--radius-pill);background:var(--white);font-size:var(--fs-12);letter-spacing:var(--ls-ui);white-space:nowrap}
 .frog-cap b{font-weight:500;color:var(--pink);margin-right:6px}
 .hint{padding:7px 16px;border:1px solid var(--ink-line);border-radius:var(--radius-pill);background:var(--white);font-size:var(--fs-12);letter-spacing:var(--ls-ui);white-space:nowrap;transition:opacity .3s,transform .3s}
@@ -152,7 +152,7 @@ img{display:block}
 .tag3d.flip{flex-direction:row-reverse}
 .card{position:absolute;z-index:2;left:10.19%;bottom:6vh;width:min(320px,calc(100% - 32px));padding:20px 24px;display:flex;flex-direction:column;gap:6px;border:1px solid var(--ink-line);border-radius:var(--radius-md);background:var(--white)}
 .card-top{display:flex;justify-content:space-between;font-size:var(--fs-12);letter-spacing:var(--ls-label);color:var(--ink-600)}
-.card h3{font-size:var(--fs-20);font-weight:500;line-height:var(--lh-snug);letter-spacing:var(--ls-title)}
+.card h3{font-size:var(--fs-20);font-weight:400;line-height:var(--lh-snug);letter-spacing:.08em}
 .card p{font-size:var(--fs-14);line-height:var(--lh-body);letter-spacing:var(--ls-body);color:var(--ink-600)}
 .card .dose{margin-top:6px;padding-top:8px;border-top:1px solid var(--gray-100);font-size:var(--fs-14);display:flex;justify-content:space-between;letter-spacing:var(--ls-body)}
 .card .dose b{font-weight:500}
@@ -373,7 +373,7 @@ img{display:block}
     <div class="fallback" id="fallback">你的瀏覽器無法顯示 3D 畫面。</div>
     <div class="stage-head">
       <div>
-        <h2 class="shop-heading stage-title">四層構造，由外往內把累趕走</h2>
+        <h2 class="shop-heading stage-title">四層構造　把累趕走</h2>
         <div class="frog-cap" id="frog-cap" aria-live="polite"><b>服用前</b>趴在桌上，只剩一口氣</div>
       </div>
       <div class="hint" id="hint">往下滑 ↓ 拆開再組合</div>

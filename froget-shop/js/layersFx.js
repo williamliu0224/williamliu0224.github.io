@@ -203,32 +203,67 @@ export function createLayersFx(container, options = {}) {
     m.userData.ends = pts;
     return m;
   }
-  const molA = molecule([LIME, PALE, LIME]), molB = molecule([PALE, LIME, PALE]);
-  molA.position.set(-0.058, 0.012, 0); molB.position.set(0.058, -0.008, 0);
-  molA.scale.setScalar(1.7); molB.scale.setScalar(1.7);
-  convert.add(molA, molB);
+  // 分子（雷電圓圈）：縮小、數量變多。每一組兩顆分子，中間一道閃電
+  const MOL = {
+    scale: 0.9,   // 分子大小（原本 1.7）
+    zap: 0.55,    // 閃電左右抖動幅度（跟著分子縮小）
+    pairs: [      // 每組 [左分子 x,y]、[右分子 x,y]
+      [[-0.052, 0.002], [0.048, -0.01]],
+      [[-0.038, 0.05], [0.04, 0.042]],
+      [[-0.042, -0.048], [0.036, -0.056]],
+    ],
+  };
+  const molPairs = MOL.pairs.map(([pa, pb], i) => {
+    const A = molecule(i % 2 ? [PALE, LIME, PALE] : [LIME, PALE, LIME]);
+    const B = molecule(i % 2 ? [LIME, PALE, LIME] : [PALE, LIME, PALE]);
+    A.position.set(pa[0], pa[1], 0); B.position.set(pb[0], pb[1], 0);
+    A.scale.setScalar(MOL.scale); B.scale.setScalar(MOL.scale);
+    convert.add(A, B);
+    return { A, B, ph: i * 1.7, bolt: null };
+  });
   // 分子用到的材質改成可半透明，淡化時使用
   const molMats = new Set();
-  [molA, molB].forEach((m) => m.traverse((o) => { if (o.material) molMats.add(o.material); }));
+  molPairs.forEach(({ A, B }) => [A, B].forEach((m) => m.traverse((o) => { if (o.material) molMats.add(o.material); })));
   molMats.forEach((mat) => { mat.transparent = true; });
   const boltMat = flat(CYAN);
-  let bolt = null, boltTimer = -1;
-  // 重新產生一道隨機折線的閃電
-  function rebuildBolt() {
-    if (bolt) { convert.remove(bolt); bolt.geometry.dispose(); }
-    const a = molA.localToWorld(molA.userData.ends[2].clone()), b = molB.localToWorld(molB.userData.ends[0].clone());
-    convert.worldToLocal(a); convert.worldToLocal(b);
+  let boltTimer = -1, boltGap = 0.16;
+  let bolts = [];
+  const allMols = molPairs.flatMap(({ A, B }) => [A, B]);
+  // 一道隨機折線閃電（a→b），fork=true 時從中段再岔出一小段
+  function zap(a, b, r, fork) {
     const pts = [a];
-    const n = 13, side = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3(0, 0, 1)).normalize();
+    const n = 11, side = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3(0, 0, 1)).normalize();
     for (let i = 1; i < n; i++) {
       const p = a.clone().lerp(b, i / n);
-      p.addScaledVector(side, (i % 2 ? 1 : -1) * (0.006 + Math.random() * 0.008));
-      p.z += (Math.random() - 0.5) * 0.004;
+      p.addScaledVector(side, (Math.random() - 0.5) * 2 * (0.004 + Math.random() * 0.008) * MOL.zap);
+      p.z += (Math.random() - 0.5) * 0.008 * MOL.zap;
       pts.push(p);
     }
     pts.push(b);
-    bolt = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 90, 0.0009, 6), boltMat);
-    convert.add(bolt);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.05), 70, r, 6), boltMat);
+    convert.add(m); bolts.push(m);
+    if (fork) {
+      const from = pts[3 + Math.floor(Math.random() * (n - 6))];
+      const end = from.clone().addScaledVector(side, (Math.random() < 0.5 ? -1 : 1) * 0.014).add(new THREE.Vector3((Math.random() - 0.5) * 0.012, (Math.random() - 0.5) * 0.012, 0));
+      zap(from, end, r * 0.7, false);
+    }
+  }
+  const molEnd = (m, k) => { const v = m.localToWorld(m.userData.ends[k].clone()); return convert.worldToLocal(v); };
+  // 每次重畫：左右分子隨機配對（線會交叉），再加幾道任意兩顆之間的閃電，粗細、分岔都隨機
+  function rebuildBolt() {
+    bolts.forEach((m) => { convert.remove(m); m.geometry.dispose(); });
+    bolts = [];
+    const Bs = molPairs.map((p) => p.B).sort(() => Math.random() - 0.5);
+    molPairs.forEach((pr, i) => {
+      if (Math.random() < 0.15) return; // 偶爾少一道，比較有閃爍感
+      zap(molEnd(pr.A, 2), molEnd(Bs[i], 0), 0.0006 + Math.random() * 0.0005, Math.random() < 0.5);
+    });
+    const extra = 1 + Math.floor(Math.random() * 2);
+    for (let k = 0; k < extra; k++) {
+      const a = allMols[Math.floor(Math.random() * allMols.length)];
+      let b = a; while (b === a) b = allMols[Math.floor(Math.random() * allMols.length)];
+      zap(molEnd(a, Math.floor(Math.random() * 3)), molEnd(b, Math.floor(Math.random() * 3)), 0.0005 + Math.random() * 0.0004, Math.random() < 0.3);
+    }
   }
 
   // ---------- 5 定向發射：四條分岔線匯成光柱 ----------
@@ -302,10 +337,12 @@ export function createLayersFx(container, options = {}) {
     convert.visible = kv > 0.001;
     convert.position.z = (zB + Lyr.g.position.z) / 2;
     convert.scale.setScalar(Math.max(0.001, ss(kv * 1.4)));
-    molA.rotation.set(clock * 0.9, clock * 0.6, 0);
-    molB.rotation.set(-clock * 0.7, clock * 0.8, 0.5);
+    molPairs.forEach(({ A, B, ph }) => {
+      A.rotation.set(clock * 0.9 + ph, clock * 0.6, 0);
+      B.rotation.set(-clock * 0.7 - ph, clock * 0.8, 0.5);
+    });
     convert.rotation.z = clock * 0.9;
-    if (convert.visible && (bolt === null || clock - boltTimer > 0.16)) { boltTimer = clock; rebuildBolt(); }
+    if (convert.visible && (boltTimer < 0 || clock - boltTimer > boltGap)) { boltTimer = clock; boltGap = 0.08 + Math.random() * 0.14; rebuildBolt(); }
     const boltOn = (span(t, S.convert) > 0.2 && span(t, S.convert) < 0.92) || fk > 0.5;
     boltMat.opacity = boltOn ? kv * dim[3] : 0;
 

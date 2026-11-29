@@ -248,8 +248,11 @@ body.shop-page {
   color: var(--ink-900);
   letter-spacing: 0.06em;
 }
+.intro-desc p {
+  text-wrap: balance; /* 每行長度平均，不會只剩幾個字掉到下一行 */
+}
 .intro-desc p + p {
-  margin-top: 20px;
+  margin-top: 6px; /* 兩段靠近一點 */
 }
 @media (max-width: 640px) {
   .intro-desc {
@@ -308,10 +311,11 @@ body.shop-page {
 
 /* ===== 區塊大標題（03、04、05 共用：40px Medium、字距 0.8px） ===== */
 .shop-heading {
-  font-size: clamp(var(--fs-28), 2.31vw, var(--fs-40));
-  font-weight: 500;
+  /* 所有區塊小標統一：28px 細體、字距拉開（跟「四層構造　把痛送走」一樣） */
+  font-size: var(--fs-28);
+  font-weight: 400; /* 跟細項小標同粗細 */
   line-height: var(--lh-tight);
-  letter-spacing: var(--ls-heading);
+  letter-spacing: 0.08em;
 }
 
 /* ===== 03 運作原理 ===== */
@@ -355,7 +359,7 @@ body.shop-page {
 }
 
 .specs-title {
-  color: var(--shop-pink-title);
+  color: var(--ink-900);
 }
 
 /* 四張卡：每張 326 寬、間距 24 */
@@ -403,10 +407,10 @@ body.shop-page {
 
 .spec-title {
   font-size: clamp(var(--fs-20), 1.7vw, var(--fs-28)); /* 與不累不累丸頁統一：20～28 */
-  font-weight: 500;
+  font-weight: 400; /* 細項小標：與區塊小標同粗細 */
   line-height: var(--lh-snug);
   color: var(--ink-900);
-  letter-spacing: var(--ls-title);
+  letter-spacing: 0.08em;
 }
 
 .spec-body {
@@ -521,7 +525,14 @@ body.shop-page {
 }
 
 .layers-title {
-  color: var(--shop-pink-title);
+  /* 移到左上角貼邊、字縮小成 28px，離 3D 動畫遠一點 */
+  position: absolute;
+  top: 5vh;
+  left: 40px;
+  font-size: var(--fs-28);
+  font-weight: 400; /* 跟細項小標同粗細 */
+  letter-spacing: 0.08em;
+  color: var(--ink-900);
 }
 
 /* 說明區：從標題下方 56px 開始放第一張卡
@@ -529,7 +540,7 @@ body.shop-page {
 .layer-labels {
   position: relative;
   flex: 1;
-  margin-top: 56px;
+  margin-top: 104px; /* 標題改成浮在左上角，補回原本標題的高度，卡片位置不變 */
   display: flex;
   flex-direction: column;
 }
@@ -590,10 +601,10 @@ body.shop-page {
 
 .layer-name {
   font-size: var(--fs-16);
-  font-weight: 500;
+  font-weight: 400; /* 細項小標：與區塊小標同粗細 */
   line-height: var(--lh-snug);
   color: var(--ink-900);
-  letter-spacing: var(--ls-title);
+  letter-spacing: 0.08em;
 }
 
 .layer-body {
@@ -667,19 +678,33 @@ body.shop-page {
 }
 
 .buy-price {
-  margin-top: 56px; /* 標題與下方內容固定 56px */
-  font-size: var(--fs-28);
+  margin-top: 16px; /* 價格往上移，貼近標題 */
+  font-family: "Outfit", var(--font-tc);
+  font-size: var(--fs-40);
+  font-weight: 300;
   line-height: var(--lh-tight);
-  color: var(--ink-600);
+  letter-spacing: 0.02em;
+  color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
+}
+.buy-cur {
+  margin-right: 8px;
+  font-size: 0.5em;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--shop-ink-400); /* NT$ 淺色 */
+  vertical-align: 0.35em;
 }
 
 .buy-desc {
   margin-top: 24px;
   max-width: 600px;
   font-size: var(--fs-14);
-  line-height: var(--lh-body);
+  font-weight: 300; /* 跟新品介紹說明同一套：細體、字距行距拉開、每行平均 */
+  line-height: 1.95;
   color: var(--ink-600);
-  letter-spacing: var(--ls-body);
+  letter-spacing: 0.06em;
+  text-wrap: balance;
 }
 
 .buy-label {
@@ -822,6 +847,9 @@ body.shop-page {
   }
   .layers-inner {
     padding: 64px 16px 24px;
+  }
+  .layers-title {
+    left: 16px;
   }
   /* 五張卡疊在說明區底部同一個位置，一次只顯示一張 */
   .layer-label,
