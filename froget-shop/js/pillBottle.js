@@ -135,19 +135,21 @@
       void main(){
         vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
         float ndv = clamp(abs(dot(n, v)), 0.0, 1.0), edge = 1.0 - ndv;
-        float a = mix(0.5, 0.9, pow(edge, 1.7));                              // 正面半透明、側邊玻璃厚所以較不透
-        a = max(a, 0.82 * (1.0 - smoothstep(0.0, 0.18, vP.y - yb)));           // 厚玻璃瓶底
-        vec3 c = vec3(0.34, 0.35, 0.37) * mix(1.0, 0.62, pow(edge, 1.3));     // 灰色玻璃
-        float s1 = exp(-pow((n.x + 0.52) / 0.075, 2.0)) * smoothstep(-0.6, 0.2, n.y + 0.4);   // 主反光條
-        float s2 = exp(-pow((n.x - 0.64) / 0.04, 2.0));                                      // 細反光
+        // 玻璃感加強：正面更透明、邊緣更厚更暗（帶一點冷藍綠）、反光更銳利更亮
+        float a = mix(0.66, 0.98, pow(edge, 1.35));                             // 黑玻璃：正面只透一點點（隱約看得到膠囊）、側邊不透
+        a = max(a, 0.88 * (1.0 - smoothstep(0.0, 0.2, vP.y - yb)));            // 厚玻璃瓶底
+        vec3 c = mix(vec3(0.10, 0.10, 0.11), vec3(0.02, 0.02, 0.025), pow(edge, 1.1));  // 黑色（煙燻）玻璃：中間半透看得到膠囊、邊緣厚的地方接近全黑
+        float s1 = exp(-pow((n.x + 0.52) / 0.05, 2.0)) * smoothstep(-0.6, 0.2, n.y + 0.4);    // 主反光條（更細更亮）
+        s1 += 0.55 * exp(-pow((n.x + 0.34) / 0.018, 2.0)) * smoothstep(-0.6, 0.2, n.y + 0.4); // 主反光旁的細亮線
+        float s2 = exp(-pow((n.x - 0.64) / 0.03, 2.0));                                       // 右邊的細反光
         vec3 L = normalize(vec3(-0.45, 0.6, 0.7));
         float sp = pow(max(dot(n, normalize(L + v)), 0.0), 170.0);                          // 肩部亮點
         float rim = pow(edge, 4.0);
         #ifdef BACK
           s1 *= 0.3; s2 *= 0.3; sp = 0.0; a *= 0.6;
         #endif
-        c += vec3(0.9) * s1 + vec3(0.55) * s2 + vec3(1.0) * sp + vec3(0.3) * rim;
-        a = max(a, max(s1 * 0.85, max(s2 * 0.6, sp)));
+        c += vec3(1.15) * s1 + vec3(0.8) * s2 + vec3(1.2) * sp + vec3(0.45, 0.45, 0.48) * rim;   // 邊緣一圈淡淡的灰白光，黑玻璃的輪廓才出得來
+        a = max(a, max(min(s1, 1.0) * 0.95, max(s2 * 0.75, sp)));
         gl_FragColor = vec4(c, a); }`;
     const bodyGeo = new THREE.LatheGeometry(prof, 128);
     const glassBack = new THREE.Mesh(bodyGeo, new THREE.ShaderMaterial({ uniforms:{yb:{value:yB}}, defines:{BACK:''}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, side:THREE.BackSide, transparent:true, depthWrite:true }));
@@ -161,7 +163,7 @@
     // 標籤：縮小、不整圈包住（留一段玻璃看得到裡面），右半（大字＋青蛙）朝正面，左半規格卡在背面
     const tex = new THREE.TextureLoader().load(window.LABEL_SRC || 'frogs/label.jpg', () => { needsDraw = true; });   // 優先用內嵌版，雙擊開檔也看得到標籤
     tex.anisotropy = br.capabilities.getMaxAnisotropy();
-    const FRONT_U = 0.665, LARC = Math.PI * 2 * 0.78;
+    const FRONT_U = 0.51, LARC = Math.PI * 2 * 0.78;
     const LH = LARC * R / (4096 / 1552), LY = (yB + yT) / 2 - 0.02, LT0 = -LARC * FRONT_U, LR = R + 0.006;
     const labelMat = new THREE.ShaderMaterial({
       uniforms:{ map:{value:tex} }, side:THREE.DoubleSide,
@@ -206,7 +208,7 @@
       geo.setAttribute('rib', new THREE.BufferAttribute(ribAttr, 1));
       geo.computeVertexNormals(); return geo;
     }
-    const ALU = 'vec3(0.784, 0.980, 0.431)';   // 色票萊姆綠 #c8fa6e
+    const ALU = 'vec3(1.0, 0.30, 0.56)';       // 瓶蓋：亮桃紅金屬（配新標籤的粉紅同心圓）#ff4d8f
     const capMat = new THREE.ShaderMaterial({
       vertexShader:`attribute float rib; varying float vR; varying vec3 vN; varying vec3 vS;
         void main(){ vR = rib; vN = normalize(normalMatrix * normal); vS = normalize(normalMatrix * vec3(position.x, 0.0, position.z)); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -238,7 +240,7 @@
     // 頂面＋圓角邊
     const capTopDisc = new THREE.Mesh(new THREE.CircleGeometry(CR + RD, 96), capTopMat);
     capTopDisc.rotation.x = -Math.PI / 2; capTopDisc.position.y = CH / 2; cap.add(capTopDisc);
-    const capBot = new THREE.Mesh(new THREE.CircleGeometry(CR + RD, 96), litMat(0x8fb84a, MAT.matte));
+    const capBot = new THREE.Mesh(new THREE.CircleGeometry(CR + RD, 96), litMat(0xb8285e, MAT.matte));
     capBot.rotation.x = Math.PI / 2; capBot.position.y = -CH / 2; cap.add(capBot);
     [CH / 2, -CH / 2].forEach(y => rimLine(cap, CR + RD, y, ol));
 
@@ -346,6 +348,9 @@
   cam.updateProjectionMatrix();
   syncOutline(ol, br); syncOutline(olGlass, br);
 
+  // 寫實版：拿掉卡通黑外框（瓶身、瓶蓋、標籤四邊、旁邊散落的膠囊），只靠光影和反光表現形體
+  const BOTTLE_OUTLINE = false;   // 想要回到卡通外框就改成 true
+  if (!BOTTLE_OUTLINE) bs.traverse(m => { if (m.isMesh && m.material && m.material.uniforms && m.material.uniforms.ink) m.visible = false; });
   document.documentElement.classList.add('bottle-3d');
   let yaw = -0.35, last = performance.now();
   function loop(now){

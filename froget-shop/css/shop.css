@@ -252,7 +252,7 @@ body.shop-page {
   text-wrap: balance; /* 每行長度平均，不會只剩幾個字掉到下一行 */
 }
 .intro-desc p + p {
-  margin-top: 6px; /* 兩段靠近一點 */
+  margin-top: 0; /* 段落之間不額外加空白，所有行距一致 */
 }
 @media (max-width: 640px) {
   .intro-desc {
@@ -379,6 +379,7 @@ body.shop-page {
   border: 1px solid var(--ink-line);
   border-radius: var(--radius-lg);
   background: var(--white);
+  container-type: inline-size; /* 讓標題字級跟著卡片寬度縮放 */
 }
 
 /* 大數字＋單位，底線對齊 */
@@ -406,7 +407,9 @@ body.shop-page {
 }
 
 .spec-title {
-  font-size: clamp(var(--fs-20), 1.7vw, var(--fs-28)); /* 與不累不累丸頁統一：20～28 */
+  /* 一定擠成一行：最長的標題 10 個字（含字距約 10.8 字寬），字級＝卡片內寬 ÷ 11，最大 28px */
+  font-size: min(var(--fs-28), calc(100cqw / 11));
+  white-space: nowrap;
   font-weight: 400; /* 細項小標：與區塊小標同粗細 */
   line-height: var(--lh-snug);
   color: var(--ink-900);
