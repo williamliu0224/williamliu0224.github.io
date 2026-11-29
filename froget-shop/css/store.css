@@ -114,45 +114,10 @@
   color: var(--ink-900);
 }
 
-/* 聲音開關：還沒允許出聲時才顯示（左下角），樣式跟「再看一次」一樣 */
-.hero-sound {
-  position: absolute;
-  left: 64px;
-  bottom: 32px;
-  min-height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--ink-line);
-  border-radius: var(--radius-pill);
-  background: var(--white);
-  font-family: inherit;
-  font-size: var(--fs-12);
-  letter-spacing: var(--ls-ui);
-  color: var(--ink-600);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.4s,
-    background-color 0.2s;
-}
-
-.hero-sound.is-shown {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.hero-sound:hover {
-  background: var(--lime-50);
-  color: var(--ink-900);
-}
-
 /* ===== 小螢幕 ===== */
 @media (max-width: 1200px) {
   .hero-replay {
     right: 40px;
-  }
-  .hero-sound {
-    left: 40px;
   }
 }
 

@@ -477,10 +477,12 @@ export function createStoreHero(opts) {
 
   // ---------- 動畫迴圈（畫面外就停）----------
   // 第一次出現在畫面上才開始播（只播一次）；減少動態時直接停在結尾
-  let visible = false, started = false;
+  // 貼布的貼圖載好才開始播（最多等 4 秒），網路慢的人才不會看到黑色或空白的貼布
+  let visible = false, started = false, texReady = false;
+  const tryStart = () => { if (visible && texReady && !started) { started = true; playing = !reduceMotion; lastNow = performance.now(); } };
+  Promise.race([pouchKit.ready, new Promise((res) => setTimeout(res, 4000))]).then(() => { texReady = true; tryStart(); });
   new IntersectionObserver(([en]) => {
-    visible = en.isIntersecting;
-    if (visible && !started) { started = true; playing = !reduceMotion; lastNow = performance.now(); }
+    visible = en.isIntersecting; tryStart();
   }, { threshold: 0.3 }).observe(canvas);
   if (reduceMotion) t = END;
   function frame() {

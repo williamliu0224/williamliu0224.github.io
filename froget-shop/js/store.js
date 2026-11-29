@@ -80,20 +80,4 @@ syncCartCount();
 window.addEventListener("pageshow", syncCartCount);   // 從商品頁按「上一頁」回來也會更新
 window.addEventListener("storage", (ev) => { if (ev.key === "froget-cart") syncCartCount(); });
 
-// ===== 聲音開關：瀏覽器規定要先點一下頁面才能出聲 =====
-// 還沒點過時，左下角顯示「🔊 開啟聲音」；按下去會打開聲音並從頭播一次動畫
-const soundBtn = document.getElementById("hero-sound");
-if (soundBtn && hero) {
-  const sync = () => soundBtn.classList.toggle("is-shown", !sfx.unlocked);
-  setTimeout(sync, 300);
-  soundBtn.addEventListener("click", () => {
-    sfx.unlock().then(() => {
-      sync();
-      hero.replay();
-      if (typeof showReplayLater === "function") showReplayLater();
-    });
-  });
-  ["pointerdown", "keydown", "touchstart"].forEach((t) =>
-    window.addEventListener(t, () => setTimeout(sync, 50), { passive: true }),
-  );
-}
+// 聲音：點一下頁面任何地方就會打開（storeSfx.js 自己處理），不另外放按鈕

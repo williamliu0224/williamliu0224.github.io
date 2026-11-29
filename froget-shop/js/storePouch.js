@@ -9,7 +9,9 @@
 export function createPouchKit(THREE, texUrl){
   const W = 140, H = 225, PUFF = 4.4;            // mm：寬、高、最鼓的厚度（一面）
   const S = 1 / H;                               // 換成高 1 的大小
-  const tex = new THREE.TextureLoader().load(texUrl);
+  // 貼圖還沒下載完時，袋子先用淺色（不然第一次進來、網路慢的人會看到一個黑袋子）
+  let doneLoad; const ready = new Promise((res) => { doneLoad = res; });
+  const tex = new THREE.TextureLoader().load(texUrl, () => { mat.uniforms.uReady.value = 1; doneLoad(); }, undefined, () => doneLoad());
   tex.anisotropy = 4;
 
   // 一面的形狀：細分的平面，中間往外鼓（上下封口和兩側壓平）
@@ -33,13 +35,13 @@ export function createPouchKit(THREE, texUrl){
   }
   // 材質：跟膠囊頁同一種打光（暗部壓到 76%、一點高光），印刷是半亮面
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex } },
+    uniforms: { map: { value: tex }, uReady: { value: 0 } },
     vertexShader: `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D map; uniform float uReady; varying vec3 vN; varying vec3 vV; varying vec2 vUv;
       void main(){
         vec3 n = normalize(vN), v = normalize(vV), L = normalize(vec3(-0.45, 0.6, 0.7));
-        vec3 base = texture2D(map, vUv).rgb;
+        vec3 base = mix(vec3(0.93, 0.95, 0.9), texture2D(map, vUv).rgb, uReady);
         float wrap = clamp((dot(n, L) + 0.35) / 1.35, 0.0, 1.0);
         vec3 c = base * mix(0.76, 1.0, wrap);
         c += vec3(0.22) * pow(max(dot(n, normalize(L + v)), 0.0), 60.0);
@@ -50,6 +52,7 @@ export function createPouchKit(THREE, texUrl){
   const front = face(false), back = face(true);
   // 正反兩面在封口處貼在一起（z＝0），不用另外做側邊
   return {
+    ready,   // 貼圖載好（或載入失敗）時 resolve
     make(){
       const g = new THREE.Group();
       g.add(new THREE.Mesh(front, mat), new THREE.Mesh(back, mat));
