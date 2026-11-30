@@ -82,11 +82,11 @@ img{display:block}
 .promo .promo-title,.promo .promo-sub,.promo .promo-desc{color:#fff}
 .promo .shop-badge{background:transparent;border-color:rgba(255,255,255,.7);color:#fff}   /* 撐滿一整個畫面：停在這裡時看不到下一段 */
 /* 依網站開場比例：左留 16.78%、右留 12.73%、圖 41.95%、間距 15.35%、文字 42.69%（相對內寬） */
-.promo-in{width:100%;max-width:1728px;margin:0 auto;padding:56px 12.73% 56px 16.78%;display:flex;align-items:center;gap:9.3%}
-.promo-shot{flex:0 0 48%}   /* 藥瓶放大一點（原本 41.95%） */
+.promo-in{width:100%;max-width:1728px;margin:0 auto;padding:40px 10% 40px 8%;display:flex;align-items:center;gap:5%}
+.promo-shot{flex:0 0 58%}   /* 兩瓶的畫面放大（原本 48%）：放大畫布本身，瓶子才不會被裁掉 */
 .promo-text{flex:0 0 42.69%;min-width:0}
 .promo-shot{position:relative;margin:0;transform-origin:50% 80%;will-change:transform}
-.promo-stage{position:relative;width:100%;aspect-ratio:1/1;max-height:calc(var(--vh) - 112px);cursor:grab;touch-action:pan-y;user-select:none}
+.promo-stage{position:relative;width:100%;aspect-ratio:1/1;max-height:calc(var(--vh) - 80px);cursor:grab;touch-action:pan-y;user-select:none}
 .promo-stage:active{cursor:grabbing}
 #promo-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .promo-title .ch{display:inline-block}
@@ -233,9 +233,9 @@ img{display:block}
   .buy-select{font-size:var(--fs-14);padding:0 48px 0 20px}
   .buy-info{padding-top:0}
   .promo-in{flex-direction:column;padding:32px 24px 48px;gap:24px}
-  .promo-shot{flex:none;width:min(72%,360px);margin:0 auto}
+  .promo-shot{flex:none;width:min(96%,520px);margin:0 auto}
   .promo-text{flex:none;width:100%}
-  .promo-stage{max-height:52svh}
+  .promo-stage{max-height:62svh}
   .promo-title{white-space:normal}
 }
 
@@ -272,7 +272,7 @@ img{display:block}
   .buy-actions{padding-top:20px;gap:10px}
   .buy-actions .pill-button{height:52px}
 }
-@media (max-width:900px){ .promo-stage{max-height:44svh} .hero{padding:24px 0} }
+@media (max-width:900px){ .promo-stage{max-height:56svh} .hero{padding:24px 0} }
 @media (prefers-reduced-motion:reduce){ .track{animation:none} .frogs img.hype.on{animation:none} .tag:hover{transform:none} }
 /* ===== 滑到底：回商店／看另一個商品 ===== */
 .back-band{padding:64px 10.19%;display:flex;align-items:center;justify-content:space-between;gap:24px 40px;flex-wrap:wrap;background:var(--white);border-top:1px solid var(--ink-line,#2b2b2b)}
@@ -1793,6 +1793,7 @@ function startPage(){ (function(){
     function shade(hex){ return litMat(hex, MAT.plastic); }
     const g = new THREE.Group(); bs.add(g);
     const insideIMs = [];   // 瓶子裡的膠囊（躺著那瓶要換成「沉在下面」的版本）
+    let DUO = null;         // 躺著那瓶（含瓶蓋、灑出來的膠囊、陰影）整組，給調整表移動用
     const R = 1.0, yB = -1.32, yT = 1.28;
 
     // 瓶身：半透明灰色玻璃。先畫內側（背面）再畫外框、最後畫正面，裡面的膠囊會隔著玻璃透出來
@@ -2033,16 +2034,20 @@ function startPage(){ (function(){
       // 第二瓶：斜 45 度躺在地上、瓶口朝鏡頭，瓶蓋放在前面，膠囊從瓶口灑出來一些
       if (o.duo){
         const D = o.duo, GY = yB - 0.02;                       // 地面高度
+        const duoOuter = new THREE.Group(), duoIn = new THREE.Group(); bs.add(duoOuter); duoOuter.add(duoIn);   // 整組：以瓶口下方的地面為中心縮放、旋轉
         const g2 = g.clone(); g2.rotation.order = 'YXZ'; const s = D.s; g2.scale.setScalar(s);
         const cap2 = g2.children[g.children.indexOf(cap)], oldIn = insideIMs.map(im => g2.children[g.children.indexOf(im)]);
         g2.remove(cap2, ...oldIn);
         g2.rotation.set(Math.PI / 2, D.yaw, 0);                // 躺下：瓶口方向 = (sin yaw, 0, cos yaw)
         g2.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), D.roll));   // 沿瓶身轉，讓標籤正面朝上、朝鏡頭
-        g2.position.set(D.x, GY + R * s, D.z); bs.add(g2);
+        g2.position.set(D.x, GY + R * s, D.z); duoIn.add(g2);
         const dir = new THREE.Vector3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), side = new THREE.Vector3(dir.z, 0, -dir.x);
         const mouth = g2.position.clone().addScaledVector(dir, NT * s);   // 瓶口中心
+        duoOuter.position.set(mouth.x, GY, mouth.z); duoIn.position.set(-mouth.x, -GY, -mouth.z);
+        duoOuter.position.x += D.ox || 0; duoOuter.position.z += D.oz || 0; duoOuter.rotation.y = D.rot || 0;   // 整組再移動、轉向（調整表的數值）
+        DUO = { outer: duoOuter, cap: cap2, cap0: null, s3: null };
         // 瓶蓋：立在瓶口前面的地上
-        cap2.scale.setScalar(s); cap2.position.set(mouth.x + D.capAt[0], GY + CH / 2 * s, mouth.z + D.capAt[1]); cap2.rotation.y = 0.4; bs.add(cap2);
+        cap2.scale.setScalar(s); cap2.position.set(mouth.x + D.capAt[0], GY + CH / 2 * s, mouth.z + D.capAt[1]); cap2.rotation.y = 0.4; duoIn.add(cap2);
         // 瓶子裡的膠囊：瓶子躺下來，膠囊沉在靠地面那一側、一路堆到瓶脖子
         { const dl = new THREE.Vector3(0, -1, 0).applyQuaternion(g2.quaternion.clone().invert());   // 瓶子座標裡的「往下」
           const E = new THREE.Euler(0, 0, 0, 'YXZ'), S1 = new THREE.Vector3(1, 1, 1), FL = new THREE.Matrix4().makeRotationX(Math.PI);
@@ -2055,10 +2060,10 @@ function startPage(){ (function(){
 
         // 躺著的瓶子、瓶蓋的地面陰影
         const s2 = contactShadow(); s2.rotation.set(-Math.PI / 2, 0, D.yaw - Math.PI / 2);
-        s2.position.set(g2.position.x + dir.x * 0.3 * s, GY + 0.004, g2.position.z + dir.z * 0.3 * s); s2.scale.set(4.2 * s, 1.8 * s, 1); bs.add(s2);
-        const s3 = contactShadow(); s3.rotation.x = -Math.PI / 2; s3.position.set(cap2.position.x, GY + 0.005, cap2.position.z); s3.scale.set(2.0 * s, 1.6 * s, 1); bs.add(s3);
+        s2.position.set(g2.position.x + dir.x * 0.3 * s, GY + 0.004, g2.position.z + dir.z * 0.3 * s); s2.scale.set(4.2 * s, 1.8 * s, 1); duoIn.add(s2);
+        const s3 = contactShadow(); s3.rotation.x = -Math.PI / 2; s3.position.set(cap2.position.x, GY + 0.005, cap2.position.z); s3.scale.set(2.0 * s, 1.6 * s, 1); duoIn.add(s3); DUO.cap0 = cap2.position.clone(); DUO.s3 = s3;
         // 灑出來的膠囊：[沿瓶口方向多遠, 往旁邊多遠, 離地高度, 轉向, 傾斜]
-        const spillG = new THREE.Group(); bs.add(spillG);
+        const spillG = new THREE.Group(); duoIn.add(spillG);
         const sp = (along, across, h, yaw, tilt, i) => {
           const outer = new THREE.Group(); outer.rotation.order = 'YXZ';
           outer.position.copy(mouth).addScaledVector(dir, along * s).addScaledVector(side, across * s); outer.position.y = GY + h * s; outer.scale.setScalar(s);
@@ -2110,6 +2115,7 @@ function startPage(){ (function(){
       syncOutline(ol, br); syncOutline(olGlass, br);
     }
     window.addEventListener('resize', fit); fit();
+    if (o.duo) window.__pillPromo = { o, fit, g, shadow, duo: DUO, base: { hw: o.hw, hh: o.hh } };   // 給調整表（pill.html#tune）用
     if (window.ResizeObserver) new ResizeObserver(fit).observe(cv);
 
     let t0 = performance.now();
@@ -2127,8 +2133,8 @@ function startPage(){ (function(){
     }
     requestAnimationFrame(loop);
   }
-  makeBottle('promo-gl', 'promo-stage', {drag:true, spin:true, bx:-1.05, bz:-0.75, cx:0.0, hw:2.45, hh:2.45,
-    lookY:0.0, camY:0.9, duo:{ s:0.72, x:1.05, z:-0.1, yaw:-Math.PI / 4, roll:Math.PI * 0.72, capAt:[1.2, 0.75] }});   // 一瓶立著、一瓶斜 45 度躺著（瓶口朝鏡頭），瓶蓋放前面、膠囊灑出來
+  makeBottle('promo-gl', 'promo-stage', {drag:true, spin:true, bx:-0.89, bz:-0.53, cx:-0.44, hw:2.88, hh:2.88,
+    lookY:-0.44, camY:0.46, duo:{ s:0.72, x:1.05, z:-0.1, yaw:-Math.PI / 4, roll:Math.PI * 0.72, capAt:[1.25, 0.93], oz:0.3, rot:0.12 }});   // 一瓶立著、一瓶斜 45 度躺著（瓶口朝鏡頭），瓶蓋放前面、膠囊灑出來
   makeBottle('buy-gl', 'buy-stage', {sway:true, yaw0:-0.25, pile:true, bx:-0.8, cx:0.3, hw:2.45, hh:2.2});
 })(); }
 // 3D 程式庫備援：主要來源載入失敗時，改用第二個來源
@@ -2233,6 +2239,47 @@ else {
   };
   let q = 0; const tick = () => { if (!q) q = requestAnimationFrame(() => { q = 0; run(); }); };
   addEventListener('scroll', tick, { passive: true }); addEventListener('resize', tick); run();
+})();
+</script>
+<script>
+/* 藥瓶（兩瓶）調整表：網址後面加 #tune 才會出現 */
+(function () {
+  if (location.hash !== '#tune') return;
+  const wait = () => { const P = window.__pillPromo; if (!P) return setTimeout(wait, 300); build(P); }; wait();
+  function build(P) {
+    const o = P.o, D = P.duo, g = P.g;
+    const st = { zoom: 1, cx: o.cx || 0, lookY: o.lookY ?? 0.32, bx: g.position.x, bz: g.position.z, dx: 0, dz: 0, ds: 1, dr: D.outer.rotation.y, capX: 0, capZ: 0 };
+    const F = [
+      ['zoom', '整體放大', 0.5, 2, 0.01], ['cx', '畫面左右', -2, 2, 0.01], ['lookY', '畫面上下', -1.5, 1.5, 0.01],
+      ['bx', '立著那瓶：左右', -3, 1, 0.01], ['bz', '立著那瓶：前後', -3, 2, 0.01],
+      ['dx', '躺著那組：左右', -2, 2, 0.01], ['dz', '躺著那組：前後', -2, 2, 0.01], ['ds', '躺著那組：大小', 0.5, 1.6, 0.01], ['dr', '躺著那組：轉向', -1.5, 1.5, 0.01],
+      ['capX', '瓶蓋：左右', -2, 2, 0.01], ['capZ', '瓶蓋：前後', -2, 2, 0.01]
+    ];
+    const dz0 = D.outer.position.clone(), camDY = (o.camY ?? 0.95) - (o.lookY ?? 0.32);
+    const apply = () => {
+      o.hw = P.base.hw / st.zoom; o.hh = P.base.hh / st.zoom; o.cx = st.cx; o.lookY = st.lookY; o.camY = st.lookY + camDY; P.fit();
+      g.position.x = P.shadow.position.x = st.bx; g.position.z = P.shadow.position.z = st.bz;
+      D.outer.position.set(dz0.x + st.dx, dz0.y, dz0.z + st.dz); D.outer.scale.setScalar(st.ds); D.outer.rotation.y = st.dr;
+      D.cap.position.set(D.cap0.x + st.capX, D.cap0.y, D.cap0.z + st.capZ); D.s3.position.x = D.cap.position.x; D.s3.position.z = D.cap.position.z;
+      out.value = F.map(f => f[1] + '：' + (+st[f[0]]).toFixed(2)).join('\n');
+    };
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;width:290px;max-height:80vh;overflow:auto;padding:14px 16px;background:#fff;color:#111;border:1px solid #2b2b2b;border-radius:16px;font:12px/1.4 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2)';
+    box.innerHTML = '<b style="display:block;margin-bottom:6px;font-size:13px">藥瓶調整表</b>';
+    const out = document.createElement('textarea'); out.readOnly = true; out.style.cssText = 'width:100%;height:120px;margin-top:6px;font:11px monospace;border:1px solid #ccc;border-radius:8px;padding:6px';
+    F.forEach(f => {
+      const row = document.createElement('label'); row.style.cssText = 'display:block;margin:4px 0';
+      const val = document.createElement('span'); val.style.cssText = 'float:right;color:#666';
+      const r = document.createElement('input'); r.type = 'range'; r.min = f[2]; r.max = f[3]; r.step = f[4]; r.value = st[f[0]]; r.style.width = '100%';
+      const set = () => { st[f[0]] = +r.value; val.textContent = (+r.value).toFixed(2); apply(); };
+      r.addEventListener('input', set); val.textContent = (+r.value).toFixed(2);
+      row.append(f[1], val, r); box.appendChild(row);
+    });
+    const hint = document.createElement('div'); hint.style.cssText = 'margin-top:6px;color:#666'; hint.textContent = '拉好後，把下面的數值複製貼給我：';
+    const copy = document.createElement('button'); copy.textContent = '複製數值'; copy.style.cssText = 'margin-top:6px;padding:6px 14px;border:1px solid #2b2b2b;border-radius:999px;background:#c8fa6e;cursor:pointer';
+    copy.onclick = () => { out.select(); try { navigator.clipboard.writeText(out.value); copy.textContent = '已複製 ✓'; } catch (e) { document.execCommand('copy'); } setTimeout(() => copy.textContent = '複製數值', 1500); };
+    box.append(hint, out, copy); document.body.appendChild(box); apply();
+  }
 })();
 </script>
 </body>
