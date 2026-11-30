@@ -124,11 +124,17 @@
     const R = 1.0, yB = -1.32, yT = 1.28;
 
     // 瓶身：半透明灰色玻璃。先畫內側（背面）再畫外框、最後畫正面，裡面的膠囊會隔著玻璃透出來
+    // 瓶形：瓶底大圓角 → 直筒 → 圓滑的肩膀 → 看得到的瓶脖子 → 圓潤的瓶口（開口、有玻璃厚度）
+    const BR = 0.3, SH = yT - 0.22, NR = 0.56, NB = yT + 0.38, NT = yT + 0.98, LIP = 0.035;   // 瓶底圓角、肩膀起點、脖子半徑、脖子起點、瓶口高度、瓶口唇厚
     const prof = [new THREE.Vector2(0.001, yB)];
-    for (let i = 0; i <= 8; i++){ const a = -Math.PI/2 + (i/8) * Math.PI/2; prof.push(new THREE.Vector2(R - 0.12 + 0.12 * Math.cos(a), yB + 0.12 + 0.12 * Math.sin(a))); }
-    prof.push(new THREE.Vector2(R, yT));
-    for (let i = 1; i <= 14; i++){ const a = (i/14) * Math.PI/2; prof.push(new THREE.Vector2(0.66 + (R - 0.66) * Math.cos(a), yT + 0.3 * Math.sin(a))); }
-    prof.push(new THREE.Vector2(0.62, yT + 0.32), new THREE.Vector2(0.62, yT + 0.52), new THREE.Vector2(0.001, yT + 0.52));
+    for (let i = 0; i <= 14; i++){ const a = -Math.PI/2 + (i/14) * Math.PI/2; prof.push(new THREE.Vector2(R - BR + BR * Math.cos(a), yB + BR + BR * Math.sin(a))); }
+    prof.push(new THREE.Vector2(R, SH));
+    { const P0 = [R, SH], P1 = [R, SH + 0.5 * (NB - SH)], P2 = [NR + 0.015, NB - 0.2], P3 = [NR, NB];   // 肩膀：一條順的弧線接到脖子
+      for (let i = 1; i <= 28; i++){ const t = i / 28, u = 1 - t, b = [u*u*u, 3*u*u*t, 3*u*t*t, t*t*t];
+        prof.push(new THREE.Vector2(b[0]*P0[0] + b[1]*P1[0] + b[2]*P2[0] + b[3]*P3[0], b[0]*P0[1] + b[1]*P1[1] + b[2]*P2[1] + b[3]*P3[1])); } }
+    prof.push(new THREE.Vector2(NR, NT - LIP));
+    for (let i = 1; i <= 10; i++){ const a = (i/10) * Math.PI; prof.push(new THREE.Vector2(NR - LIP + LIP * Math.cos(a), NT - LIP + LIP * Math.sin(a))); }   // 瓶口圓唇
+    prof.push(new THREE.Vector2(NR - 2 * LIP, NB - 0.1));                                                                         // 瓶口內壁往下
     const GLASS_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
       void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
     const GLASS_FS = `uniform float yb; varying vec3 vN; varying vec3 vV; varying vec3 vP;
@@ -158,6 +164,10 @@
     const body = new THREE.Mesh(bodyGeo, new THREE.ShaderMaterial({ uniforms:{yb:{value:yB}}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, transparent:true, depthWrite:false }));
     body.renderOrder = 3; g.add(body);
     const bodyOl = outline(body, 0, olGlass); bodyOl.renderOrder = 2;
+    // 瓶脖子細節：支撐環＋螺紋（蓋子打開時看得到）
+    { const neckRing = new THREE.Mesh(new THREE.TorusGeometry(NR + 0.012, 0.03, 12, 96), body.material); neckRing.rotation.x = Math.PI / 2; neckRing.position.y = yT + 0.5; neckRing.renderOrder = 3; g.add(neckRing);
+      class Helix extends THREE.Curve { getPoint(t, o = new THREE.Vector3()){ const a = t * Math.PI * 2 * 2.2; return o.set(Math.sin(a) * (NR + 0.004), yT + 0.64 + t * 0.24, Math.cos(a) * (NR + 0.004)); } }
+      const thread = new THREE.Mesh(new THREE.TubeGeometry(new Helix(), 160, 0.014, 6, false), body.material); thread.renderOrder = 3; g.add(thread); }
 
 
     // 標籤：縮小、不整圈包住（留一段玻璃看得到裡面），右半（大字＋青蛙）朝正面，左半規格卡在背面
@@ -193,9 +203,9 @@
     [LT0, LT0 + LARC].forEach(a => edgeLine(new THREE.LineCurve3(new THREE.Vector3(ER * Math.sin(a), LY - LH/2, ER * Math.cos(a)), new THREE.Vector3(ER * Math.sin(a), LY + LH/2, ER * Math.cos(a))), 2));
 
     // 瓶蓋：萊姆綠陽極鋁，細密直紋
-    const cap = new THREE.Group(); cap.position.y = yT + 0.56; g.add(cap);
+    const cap = new THREE.Group(); cap.position.y = yT + 0.8; g.add(cap);
     // 瓶蓋：一體成形的直紋圓柱（凸紋直接長在蓋子上，不是另外貼的小方塊）
-    const CR = 0.74, CH = 0.5, RIBS = 110, RD = 0.01;
+    const CR = 0.63, CH = 0.44, RIBS = 96, RD = 0.01;
     function ribbedGeo(base){
       const geo = new THREE.CylinderGeometry(1, 1, CH, RIBS * 8, 1, true);
       const pos = geo.attributes.position, ribAttr = new Float32Array(pos.count);

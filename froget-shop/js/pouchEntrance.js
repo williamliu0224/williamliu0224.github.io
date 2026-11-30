@@ -41,6 +41,8 @@ const DEFAULTS = {
   via: [0.84, 0.3], // 曲線控制點
   to: [0, 0], // 終點（中央）
   onComplete: null, // play 播完時呼叫
+  split: false, // true：貼布抽出來後分成兩片，飛到袋子左右兩邊
+  patchScale: 1, // 抽出來的貼布（中間＋左右）整體大小
 };
 
 // ---------- 緩動函式 ----------
@@ -76,6 +78,11 @@ export function createPouchEntrance(container, options = {}) {
   T.patchStart = T.uprightStart + 0.55 * P.finale;
   T.patchEnd = T.patchStart + 0.45 * P.finale;
   T.total = Math.max(T.patchEnd, T.dropEnd) + 0.8; // 最後留 0.8 秒給 Q 彈
+  if (P.split) {
+    T.splitStart = T.patchEnd + 0.3; // 抽出來彈一下後，分成兩片
+    T.splitEnd = T.splitStart + 0.65;
+    T.total = T.splitEnd + 0.7; // 兩片落定後再 Q 彈一下
+  }
 
   // ---------- 場景（畫布透明，讓網站背景透出）----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -155,6 +162,8 @@ export function createPouchEntrance(container, options = {}) {
   scene.add(rig);
   let morphMeshes = [],
     patch = null,
+    patchB = null, // 往左扇開的那片
+    patchC = null, // 往右扇開的那片
     patch0 = null,
     ready = false,
     gltfScene = null;
@@ -287,6 +296,12 @@ export function createPouchEntrance(container, options = {}) {
       patch.position.set(p1.position.x, p1.position.y, 0.0009);
       p1.parent.add(patch);
       patch0 = patch.position.clone();
+      if (P.split) {
+        // 左右兩片：再做兩片一樣的四層貼布（不用 clone，四層貼布裡有自訂物件，clone 會出錯）；中間那片留在袋口
+        const extra = () => { const g = makeFourLayerPatch(THREE, RoundedBoxGeometry, { transparentBackground: true }).group; g.position.copy(patch.position); g.visible = false; p1.parent.add(g); return g; };
+        patchB = extra();
+        patchC = extra();
+      }
       rig.add(g);
 
       ready = true;
@@ -369,8 +384,34 @@ export function createPouchEntrance(container, options = {}) {
     patch.position.set(patch0.x, patch0.y + 0.095 * ss(pk), patch0.z);
     const w = Math.max(0, time - T.patchEnd);
     const wob = w > 0 ? Math.sin(w * 22) * Math.exp(-w * 6) * 0.06 : 0;
-    patch.scale.set(1 - wob * 0.5, 1 + wob, 1);
-    patch.rotation.z = Math.sin(clamp01(pk) * Math.PI) * 0.04;
+    const PSC = P.patchScale * (P.split ? 1.2 : 1); // 有左右兩片時，中間那片跟它們一樣大
+    patch.scale.set(PSC * (1 - wob * 0.5), PSC * (1 + wob), PSC);
+    patch.rotation.set(0, 0, Math.sin(clamp01(pk) * Math.PI) * 0.04);
+
+    // 再多兩片：一開始藏在袋子正後方，從後面往左右滑出來、像扇子一樣扇開（從底部當支點），落定後 Q 彈
+    if (P.split && patchB) {
+      const raw = (time - T.splitStart) / (T.splitEnd - T.splitStart);
+      const k = outBack(raw), kk = clamp01(raw);
+      patchB.visible = patchC.visible = raw > 0;
+      const top = patch0.y + 0.095;
+      const w2 = Math.max(0, time - T.splitEnd);
+      const wob2 = w2 > 0 ? Math.sin(w2 * 20) * Math.exp(-w2 * 6) * 0.05 : 0;
+      const fan = 0.42; // 扇開角度（弧度）
+      const H = 0.14; // 貼布高度
+      [[patchB, -1], [patchC, 1]].forEach(([pt, side]) => {   // 中間那片（patch）留在袋口不動
+        if (raw <= 0) return;
+        const a = -side * fan * k;
+        const y0 = patch0.y + 0.03; // 扇子的位置（袋子正後方）
+        pt.position.set(
+          patch0.x + side * 0.03 * k - Math.sin(a) * H * 0.5, // 繞底部當支點轉，上面那端往外甩
+          y0 + (Math.cos(a) - 1) * H * 0.5,
+          patch0.z - 0.022, // 一直在袋子後面
+        );
+        pt.rotation.set(0, 0, a);
+        const sc = (1 + 0.08 * kk) * P.patchScale; // 比原本大一點（再乘上整體大小）
+        pt.scale.set(sc * (1 - wob2 * 0.5), sc * (1 + wob2), sc);
+      });
+    }
   }
 
   // ---------- 播放控制 ----------
@@ -437,6 +478,12 @@ export function createPouchEntrance(container, options = {}) {
     needsRender = true;
   }
 
+  // 袋子大小倍率（重新計算鏡頭距離）
+  function setZoom(z) {
+    P.zoom = z;
+    resize();
+  }
+
   // 開／關很慢的左右擺動
   function setSway(on) {
     extra.sway = !!on;
@@ -450,8 +497,9 @@ export function createPouchEntrance(container, options = {}) {
   function getScreenRect(pose = {}) {
     if (!ready) return null;
     const saved = { ...extra };
-    Object.assign(extra, pose);
-    apply(t);
+    const { at, ...poseExtra } = pose; // at：在哪個故事時間量（例如飛入結束、貼布還在袋子裡）
+    Object.assign(extra, poseExtra);
+    apply(at ?? t);
     const box = new THREE.Box3().setFromObject(gltfScene);
     let x0 = Infinity,
       y0 = Infinity,
@@ -557,6 +605,7 @@ export function createPouchEntrance(container, options = {}) {
     setUpright,
     setSway,
     setTilt,
+    setZoom,
     getScreenRect,
     dispose,
     ready: readyPromise, // 模型載入完成的 Promise

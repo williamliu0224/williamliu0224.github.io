@@ -84,12 +84,10 @@
         ></canvas>
         <!-- 商品入口：動畫最後淡入，位置跟著 3D 泡泡 -->
         <div class="hero-label" id="hero-label-a">
-          <span class="hero-label-tag">＊呱＊</span>
           <span class="hero-label-name">青蛙貼布</span>
           <a class="hero-label-link" href="patch.html">看商品 <span class="hover-arrow ha-right" aria-hidden="true">→</span></a>
         </div>
         <div class="hero-label" id="hero-label-b">
-          <span class="hero-label-tag">＊呱＊</span>
           <span class="hero-label-name">不累不累丸</span>
           <a class="hero-label-link" href="pill.html">看商品 <span class="hover-arrow ha-right" aria-hidden="true">→</span></a>
         </div>
@@ -111,6 +109,49 @@
       </a>
     </footer>
 
+    <!-- 背景大字調整表：網址後面加 #tune 才會出現 -->
+    <script>
+    (function () {
+      if (location.hash !== '#tune') return;
+      var hero = document.getElementById('store-hero'); if (!hero) return;
+      var cs = getComputedStyle(hero), cur = function (k, d) { var v = parseFloat(cs.getPropertyValue('--' + k)); return isNaN(v) ? d : v; };
+      var F = [
+        ['bgt-w', '大小（寬）', 30, 140, 1, '%', cur('bgt-w', 97)],
+        ['bgt-max', '最寬', 600, 2600, 10, 'px', cur('bgt-max', 1500)],
+        ['bgt-x', '左右位置', 0, 100, 1, '%', cur('bgt-x', 50)],
+        ['bgt-y', '上下位置', 0, 100, 1, '%', cur('bgt-y', 45)],
+        ['bgt-op', '深淺', 0, 1, 0.01, '', cur('bgt-op', 1)],
+        ['bgt-blur', '模糊', 0, 20, 0.5, 'px', cur('bgt-blur', 0)],
+        ['refr', '泡泡折射強度', 0, 0.1, 0.002, '', 0.012]
+      ];
+      var box = document.createElement('div');
+      box.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;width:280px;padding:16px 18px;background:#fff;border:1px solid #2b2b2b;border-radius:16px;font:13px/1.4 sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.12)';
+      box.innerHTML = '<b style="display:block;margin-bottom:8px">背景大字調整表</b>';
+      var out = document.createElement('textarea');
+      out.readOnly = true; out.style.cssText = 'width:100%;height:110px;margin-top:8px;font:12px monospace;border:1px solid #ccc;border-radius:8px;padding:6px';
+      var vals = {};
+      function dump() { out.value = F.map(function (f) { return '--' + f[0] + ': ' + vals[f[0]] + ';'; }).join('\n'); }
+      F.forEach(function (f) {
+        var row = document.createElement('label'); row.style.cssText = 'display:block;margin:6px 0';
+        var val = document.createElement('span'); val.style.cssText = 'float:right;color:#666';
+        var r = document.createElement('input'); r.type = 'range'; r.min = f[2]; r.max = f[3]; r.step = f[4]; r.value = f[6]; r.style.width = '100%';
+        function set() {
+          var v = r.value + f[5]; vals[f[0]] = v; val.textContent = v;
+          if (f[0] === 'refr') { var B = window.__storeHeroBg; if (B) B.refr.k.value = +r.value; }
+          else hero.style.setProperty('--' + f[0], v);
+          var B2 = window.__storeHeroBg; if (B2) B2.refresh();   // 3D 裡的折射字跟著對位置
+          dump();
+        }
+        r.addEventListener('input', set);
+        row.append(f[1], val, r); box.appendChild(row); set();
+      });
+      var hint = document.createElement('div'); hint.style.cssText = 'margin-top:8px;color:#666'; hint.textContent = '拉好後，把下面的數值複製貼給我：';
+      var copy = document.createElement('button'); copy.textContent = '複製數值'; copy.style.cssText = 'margin-top:8px;padding:6px 14px;border:1px solid #2b2b2b;border-radius:999px;background:#c8fa6e;cursor:pointer';
+      copy.onclick = function () { out.select(); try { navigator.clipboard.writeText(out.value); copy.textContent = '已複製 ✓'; } catch (e) { document.execCommand('copy'); } setTimeout(function () { copy.textContent = '複製數值'; }, 1500); };
+      box.append(hint, out, copy); document.body.appendChild(box);
+      setTimeout(function () { F.forEach(function () {}); var B = window.__storeHeroBg; if (B) { B.refr.k.value = parseFloat(vals.refr); B.refresh(); } }, 1500);   // 3D 載好後再同步一次
+    })();
+    </script>
     <script src="js/frogSound.js"></script>
     <script type="module" src="js/store.js"></script>
   </body>

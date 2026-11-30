@@ -78,13 +78,15 @@ img{display:block}
 .hero-tags{display:flex;flex-wrap:wrap;gap:12px}
 
 /* ===== 01 包裝（對應網站的 02 開場：粉紅底、左商品右文字） ===== */
-.promo{position:relative;display:flex;align-items:center;min-height:var(--vh);background:var(--white)}   /* 撐滿一整個畫面：停在這裡時看不到下一段 */
+.promo{position:relative;display:flex;align-items:center;min-height:var(--vh);background:#0b0b0c;color:#fff}   /* 整區黑底：往下捲時黑色漸層由上往下跑，捲到定位就整片黑（JS 控制） */
+.promo .promo-title,.promo .promo-sub,.promo .promo-desc{color:#fff}
+.promo .shop-badge{background:transparent;border-color:rgba(255,255,255,.7);color:#fff}   /* 撐滿一整個畫面：停在這裡時看不到下一段 */
 /* 依網站開場比例：左留 16.78%、右留 12.73%、圖 41.95%、間距 15.35%、文字 42.69%（相對內寬） */
 .promo-in{width:100%;max-width:1728px;margin:0 auto;padding:56px 12.73% 56px 16.78%;display:flex;align-items:center;gap:9.3%}
 .promo-shot{flex:0 0 48%}   /* 藥瓶放大一點（原本 41.95%） */
 .promo-text{flex:0 0 42.69%;min-width:0}
 .promo-shot{position:relative;margin:0;transform-origin:50% 80%;will-change:transform}
-.promo-stage{position:relative;width:100%;aspect-ratio:511/781;max-height:calc(var(--vh) - 112px);cursor:grab;touch-action:pan-y;user-select:none}
+.promo-stage{position:relative;width:100%;aspect-ratio:1/1;max-height:calc(var(--vh) - 112px);cursor:grab;touch-action:pan-y;user-select:none}
 .promo-stage:active{cursor:grabbing}
 #promo-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .promo-title .ch{display:inline-block}
@@ -1706,8 +1708,9 @@ function startPage(){ (function(){
     let D = null;
     if (opening && !OPEN_SKIP()){ D = updateDna(OPEN.t, dt); } else dna.visible = false;
     if (D){ root.scale.multiplyScalar(1 + DNA_CFG.punch * D.punch); openFx(D); } else openFx(null);   // 閃白：往鏡頭推一下、過曝、音效
-    { const dark = opening && !OPEN_SKIP() && OPEN.t * DNA_CFG.speed < DNA_CFG.shellAt - DNA_CFG.flashLead;   // 黑底 → 瞬間閃白
-      const bgNow = dark ? DNA_CFG.bg : '#ffffff'; if (openSec.dataset.bg !== bgNow){ openSec.dataset.bg = bgNow; openSec.style.background = bgNow; } }
+    {
+      const bgNow = DNA_CFG.bg;   // 開場從頭到尾都是黑底（閃白只是一閃，背景不變白）
+      if (openSec.dataset.bg !== bgNow){ openSec.dataset.bg = bgNow; openSec.style.background = bgNow; } }
     const shellOn = D ? D.shellK > 0.001 : true;
     capTop.visible = capBot.visible = shellOn;
     core.visible = D ? D.coreK > 0.001 : true;
@@ -1789,14 +1792,21 @@ function startPage(){ (function(){
     // 材質統一走 litMat（白瓶：半亮塑膠）
     function shade(hex){ return litMat(hex, MAT.plastic); }
     const g = new THREE.Group(); bs.add(g);
+    const insideIMs = [];   // 瓶子裡的膠囊（躺著那瓶要換成「沉在下面」的版本）
     const R = 1.0, yB = -1.32, yT = 1.28;
 
     // 瓶身：半透明灰色玻璃。先畫內側（背面）再畫外框、最後畫正面，裡面的膠囊會隔著玻璃透出來
+    // 瓶形：瓶底大圓角 → 直筒 → 圓滑的肩膀 → 看得到的瓶脖子 → 圓潤的瓶口（開口、有玻璃厚度）
+    const BR = 0.3, SH = yT - 0.22, NR = 0.56, NB = yT + 0.38, NT = yT + 0.98, LIP = 0.035;   // 瓶底圓角、肩膀起點、脖子半徑、脖子起點、瓶口高度、瓶口唇厚
     const prof = [new THREE.Vector2(0.001, yB)];
-    for (let i = 0; i <= 8; i++){ const a = -Math.PI/2 + (i/8) * Math.PI/2; prof.push(new THREE.Vector2(R - 0.12 + 0.12 * Math.cos(a), yB + 0.12 + 0.12 * Math.sin(a))); }
-    prof.push(new THREE.Vector2(R, yT));
-    for (let i = 1; i <= 14; i++){ const a = (i/14) * Math.PI/2; prof.push(new THREE.Vector2(0.66 + (R - 0.66) * Math.cos(a), yT + 0.3 * Math.sin(a))); }
-    prof.push(new THREE.Vector2(0.62, yT + 0.32), new THREE.Vector2(0.62, yT + 0.52), new THREE.Vector2(0.001, yT + 0.52));
+    for (let i = 0; i <= 14; i++){ const a = -Math.PI/2 + (i/14) * Math.PI/2; prof.push(new THREE.Vector2(R - BR + BR * Math.cos(a), yB + BR + BR * Math.sin(a))); }
+    prof.push(new THREE.Vector2(R, SH));
+    { const P0 = [R, SH], P1 = [R, SH + 0.5 * (NB - SH)], P2 = [NR + 0.015, NB - 0.2], P3 = [NR, NB];   // 肩膀：一條順的弧線接到脖子
+      for (let i = 1; i <= 28; i++){ const t = i / 28, u = 1 - t, b = [u*u*u, 3*u*u*t, 3*u*t*t, t*t*t];
+        prof.push(new THREE.Vector2(b[0]*P0[0] + b[1]*P1[0] + b[2]*P2[0] + b[3]*P3[0], b[0]*P0[1] + b[1]*P1[1] + b[2]*P2[1] + b[3]*P3[1])); } }
+    prof.push(new THREE.Vector2(NR, NT - LIP));
+    for (let i = 1; i <= 10; i++){ const a = (i/10) * Math.PI; prof.push(new THREE.Vector2(NR - LIP + LIP * Math.cos(a), NT - LIP + LIP * Math.sin(a))); }   // 瓶口圓唇
+    prof.push(new THREE.Vector2(NR - 2 * LIP, NB - 0.1));                                                                         // 瓶口內壁往下
     const GLASS_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
       void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
     const GLASS_FS = `uniform float yb; varying vec3 vN; varying vec3 vV; varying vec3 vP;
@@ -1826,6 +1836,10 @@ function startPage(){ (function(){
     const body = new THREE.Mesh(bodyGeo, new THREE.ShaderMaterial({ uniforms:{yb:{value:yB}}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, transparent:true, depthWrite:false }));
     body.renderOrder = 3; g.add(body);
     const bodyOl = outline(body, 0, olGlass); bodyOl.renderOrder = 2;
+    // 瓶脖子細節：支撐環＋螺紋（蓋子打開時看得到）
+    { const neckRing = new THREE.Mesh(new THREE.TorusGeometry(NR + 0.012, 0.03, 12, 96), body.material); neckRing.rotation.x = Math.PI / 2; neckRing.position.y = yT + 0.5; neckRing.renderOrder = 3; g.add(neckRing);
+      class Helix extends THREE.Curve { getPoint(t, o = new THREE.Vector3()){ const a = t * Math.PI * 2 * 2.2; return o.set(Math.sin(a) * (NR + 0.004), yT + 0.64 + t * 0.24, Math.cos(a) * (NR + 0.004)); } }
+      const thread = new THREE.Mesh(new THREE.TubeGeometry(new Helix(), 160, 0.014, 6, false), body.material); thread.renderOrder = 3; g.add(thread); }
 
 
     // 標籤：縮小、不整圈包住（留一段玻璃看得到裡面），右半（大字＋青蛙）朝正面，左半規格卡在背面
@@ -1861,9 +1875,9 @@ function startPage(){ (function(){
     [LT0, LT0 + LARC].forEach(a => edgeLine(new THREE.LineCurve3(new THREE.Vector3(ER * Math.sin(a), LY - LH/2, ER * Math.cos(a)), new THREE.Vector3(ER * Math.sin(a), LY + LH/2, ER * Math.cos(a))), 2));
 
     // 瓶蓋：萊姆綠陽極鋁，細密直紋
-    const cap = new THREE.Group(); cap.position.y = yT + 0.56; g.add(cap);
+    const cap = new THREE.Group(); cap.position.y = yT + 0.8; g.add(cap);
     // 瓶蓋：一體成形的直紋圓柱（凸紋直接長在蓋子上，不是另外貼的小方塊）
-    const CR = 0.74, CH = 0.5, RIBS = 110, RD = 0.01;
+    const CR = 0.63, CH = 0.44, RIBS = 96, RD = 0.01;
     function ribbedGeo(base){
       const geo = new THREE.CylinderGeometry(1, 1, CH, RIBS * 8, 1, true);
       const pos = geo.attributes.position, ribAttr = new Float32Array(pos.count);
@@ -1916,6 +1930,7 @@ function startPage(){ (function(){
     const shadow = contactShadow();
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = yB - 0.02; shadow.scale.set(3.0, 1.6, 1); bs.add(shadow);
     g.position.x = shadow.position.x = o.bx || 0;
+    g.position.z = shadow.position.z = o.bz || 0;
 
     // 小膠囊零件（瓶子裡＋旁邊那堆共用）
     {
@@ -1967,23 +1982,31 @@ function startPage(){ (function(){
             vec3 c = mix(vec3(0.0, 0.863, 1.0), vec3(1.0), smoothstep(0.05, 0.85, vT));
             gl_FragColor = vec4(litColor(c, n, normalize(vV), ${MAT.gelatin.spec.toFixed(2)}, ${MAT.gelatin.shin.toFixed(1)}), 1.0); }`
       });
-      // 瓶子裡裝約七分滿的膠囊（隔著半透明玻璃看得到）
-      {
-        let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-        const mats = [], Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S1 = new THREE.Vector3(1, 1, 1), FLIP = new THREE.Matrix4().makeRotationX(Math.PI);
-        for (let y = yB + 0.17; y < yT - 0.32; y += 0.2){
-          [[0, 1], [0.40, 4], [0.68, 7]].forEach(([r, n]) => {
-            const off = rnd() * Math.PI * 2;
-            for (let k = 0; k < n; k++){
-              const a = off + k / n * Math.PI * 2;
-              const V = new THREE.Vector3(r * Math.cos(a), y + (rnd() - 0.5) * 0.05, r * Math.sin(a));
-              E.set((rnd() - 0.5) * 0.5, -a + Math.PI / 2 + (rnd() - 0.5) * 0.5, Math.PI / 2 + (rnd() - 0.5) * 0.4);   // 沿著瓶壁橫躺，不會穿出玻璃
-              Q.setFromEuler(E); mats.push(new THREE.Matrix4().compose(V, Q.clone(), S1));
-            }
-          });
+      // 亂亂地裝膠囊：隨機位置、隨機方向，不穿出玻璃、彼此不重疊（站著那瓶、躺著那瓶共用）
+      // keep(中心)：額外條件（例如躺著時只裝在靠地面那一側）
+      function packPills(seed, want, yLo, yHi, keep){
+        const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+        const wallR = y => y < yB + BR ? R - BR + Math.sqrt(Math.max(0, BR * BR - (yB + BR - y) ** 2)) : R;   // 這個高度的瓶壁半徑
+        const out = [], pts = [], UP = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
+        for (let tries = 0; tries < 9000 && out.length < want; tries++){
+          const C = new THREE.Vector3((rnd() * 2 - 1) * 0.8, yLo + rnd() * (yHi - yLo), (rnd() * 2 - 1) * 0.8);
+          if (keep && !keep(C)) continue;
+          const th = rnd() * Math.PI * 2, A = new THREE.Vector3(Math.cos(th), (rnd() - 0.5) * 1.6, Math.sin(th)).normalize();
+          const P = [-0.3, -0.15, 0, 0.15, 0.3].map(t => C.clone().addScaledVector(A, t));
+          if (P.some(q => Math.hypot(q.x, q.z) + 0.15 > wallR(q.y) - 0.04 || q.y < yB + 0.2 || q.y > yHi + 0.12)) continue;   // 穿出玻璃
+          if (P.some(q => pts.some(o => o.distanceToSquared(q) < 0.045))) continue;                                          // 撞到別顆
+          pts.push(...P);
+          const Q = new THREE.Quaternion().setFromUnitVectors(UP, A).multiply(new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6.283));
+          out.push(new THREE.Matrix4().compose(C, Q, S1));
         }
+        return out;
+      }
+      // 瓶子裡裝約七分滿的膠囊（隔著半透明玻璃看得到）：亂亂堆，不排整齊
+      {
+        const FLIP = new THREE.Matrix4().makeRotationX(Math.PI);
+        const mats = packPills(11, 140, yB + 0.3, yT - 0.35);
         const N = mats.length;
-        const mk = (geo, mat, flip) => { const im = new THREE.InstancedMesh(geo, mat, N); mats.forEach((m, i) => im.setMatrixAt(i, flip ? m.clone().multiply(FLIP) : m)); g.add(im); return im; };
+        const mk = (geo, mat, flip) => { const im = new THREE.InstancedMesh(geo, mat, N); mats.forEach((m, i) => im.setMatrixAt(i, flip ? m.clone().multiply(FLIP) : m)); g.add(im); insideIMs.push(im); return im; };
         mk(hgTop, limeM); mk(hgBot, gradM, true);
         mk(fullOl, ol);
       }
@@ -2005,6 +2028,60 @@ function startPage(){ (function(){
       });
       const ps = contactShadow();
       ps.rotation.x = -Math.PI / 2; ps.position.set(1.13, yB - 0.012, 0.2); ps.scale.set(2.6, 2.4, 1); pileG.add(ps);
+      }
+
+      // 第二瓶：斜 45 度躺在地上、瓶口朝鏡頭，瓶蓋放在前面，膠囊從瓶口灑出來一些
+      if (o.duo){
+        const D = o.duo, GY = yB - 0.02;                       // 地面高度
+        const g2 = g.clone(); g2.rotation.order = 'YXZ'; const s = D.s; g2.scale.setScalar(s);
+        const cap2 = g2.children[g.children.indexOf(cap)], oldIn = insideIMs.map(im => g2.children[g.children.indexOf(im)]);
+        g2.remove(cap2, ...oldIn);
+        g2.rotation.set(Math.PI / 2, D.yaw, 0);                // 躺下：瓶口方向 = (sin yaw, 0, cos yaw)
+        g2.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), D.roll));   // 沿瓶身轉，讓標籤正面朝上、朝鏡頭
+        g2.position.set(D.x, GY + R * s, D.z); bs.add(g2);
+        const dir = new THREE.Vector3(Math.sin(D.yaw), 0, Math.cos(D.yaw)), side = new THREE.Vector3(dir.z, 0, -dir.x);
+        const mouth = g2.position.clone().addScaledVector(dir, NT * s);   // 瓶口中心
+        // 瓶蓋：立在瓶口前面的地上
+        cap2.scale.setScalar(s); cap2.position.set(mouth.x + D.capAt[0], GY + CH / 2 * s, mouth.z + D.capAt[1]); cap2.rotation.y = 0.4; bs.add(cap2);
+        // 瓶子裡的膠囊：瓶子躺下來，膠囊沉在靠地面那一側、一路堆到瓶脖子
+        { const dl = new THREE.Vector3(0, -1, 0).applyQuaternion(g2.quaternion.clone().invert());   // 瓶子座標裡的「往下」
+          const E = new THREE.Euler(0, 0, 0, 'YXZ'), S1 = new THREE.Vector3(1, 1, 1), FL = new THREE.Matrix4().makeRotationX(Math.PI);
+          const L = packPills(23, 120, yB + 0.3, SH - 0.05, C => C.x * dl.x + C.z * dl.z > -0.12);   // 亂亂沉在下面那一側
+          [[SH + 0.12, 0.42, 0.5], [NB - 0.05, 0.3, 0.3], [NB + 0.22, 0.26, 0.15], [NB + 0.45, 0.25, -0.2]].forEach(([y, r, tw]) => {   // 肩膀、脖子裡排隊往外滑的幾顆
+            E.set(Math.PI / 2 + tw, 0, 0); const V = dl.clone().multiplyScalar(r); V.y = y;
+            L.push(new THREE.Matrix4().compose(V, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dl.z, 0, -dl.x).normalize(), tw * 0.6), S1)); });
+          const add = (geo, mat, flip) => { const im = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((m, i) => im.setMatrixAt(i, flip ? m.clone().multiply(FL) : m)); g2.add(im); };
+          add(hgTop, limeM); add(hgBot, gradM, true); add(fullOl, ol); }
+
+        // 躺著的瓶子、瓶蓋的地面陰影
+        const s2 = contactShadow(); s2.rotation.set(-Math.PI / 2, 0, D.yaw - Math.PI / 2);
+        s2.position.set(g2.position.x + dir.x * 0.3 * s, GY + 0.004, g2.position.z + dir.z * 0.3 * s); s2.scale.set(4.2 * s, 1.8 * s, 1); bs.add(s2);
+        const s3 = contactShadow(); s3.rotation.x = -Math.PI / 2; s3.position.set(cap2.position.x, GY + 0.005, cap2.position.z); s3.scale.set(2.0 * s, 1.6 * s, 1); bs.add(s3);
+        // 灑出來的膠囊：[沿瓶口方向多遠, 往旁邊多遠, 離地高度, 轉向, 傾斜]
+        const spillG = new THREE.Group(); bs.add(spillG);
+        const sp = (along, across, h, yaw, tilt, i) => {
+          const outer = new THREE.Group(); outer.rotation.order = 'YXZ';
+          outer.position.copy(mouth).addScaledVector(dir, along * s).addScaledVector(side, across * s); outer.position.y = GY + h * s; outer.scale.setScalar(s);
+          outer.rotation.set(0, yaw, tilt);
+          const inner = new THREE.Group(); inner.rotation.set(i % 2 ? Math.PI / 2 : -Math.PI / 2, 0, -Math.PI / 2);
+          const top = new THREE.Mesh(hgTop, limeM), bot = new THREE.Mesh(hgBot, gradM); bot.rotation.x = Math.PI;
+          inner.add(new THREE.Mesh(fullOl, ol), top, bot); outer.add(inner); spillG.add(outer);
+        };
+        { let sd = 31; const rn = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+          const A = [[-0.2, 0.02, 0.6, -D.yaw + 1.57, -0.15], [0.08, -0.16, 0.42, -D.yaw + 1.25, 0.55], [0.2, 0.2, 0.24, -D.yaw + 1.9, 0.4]];   // 卡在瓶口、正在滑出來
+          const spot = [];
+          const free = (a, c) => spot.every(([x, y]) => (x - a) ** 2 + (y - c) ** 2 > 0.14);
+          const put = (a, c, h, tilt) => { spot.push([a, c]); A.push([a, c, h, rn() * 6.283, tilt]); };
+          // 瓶口前一小堆：越遠越散開
+          for (let n = 0, t = 0; n < 11 && t < 400; t++){ const a = 0.3 + Math.pow(rn(), 1.4) * 1.0, c = (rn() - 0.5) * (0.4 + a * 0.9);
+            if (free(a, c)){ put(a, c, 0.125, 0); n++; } }
+          // 疊在上面、斜靠著的兩三顆
+          [[0.45, 0.05], [0.7, -0.2], [0.6, 0.3]].forEach(([a, c]) => A.push([a, c, 0.3, rn() * 6.283, 0.18 + rn() * 0.15]));
+          // 滾比較遠的幾顆：往鏡頭前方、左右散開
+          [[1.7, 0.6], [2.2, 1.25], [2.0, -0.55], [2.7, 0.35], [1.5, 1.5]].forEach(([a, c]) => put(a + (rn() - 0.5) * 0.3, c + (rn() - 0.5) * 0.3, 0.125, 0));
+          A.forEach((a, i) => sp(...a, i)); }
+        const s4 = contactShadow(); s4.rotation.x = -Math.PI / 2;
+        s4.position.copy(mouth).addScaledVector(dir, 0.7 * s); s4.position.y = GY + 0.006; s4.scale.set(2.4 * s, 2.4 * s, 1); spillG.add(s4);
       }
     }
 
@@ -2028,7 +2105,7 @@ function startPage(){ (function(){
       const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
       const cx = o.cx || 0, hw = o.hw || 1.45, hh = o.hh || 2.05;
       const z = Math.max(hh / t, hw / (t * cam.aspect));
-      cam.position.set(cx, 0.95, z); cam.lookAt(cx, 0.32, 0);
+      cam.position.set(cx, o.camY ?? 0.95, z); cam.lookAt(cx, o.lookY ?? 0.32, 0);
       cam.updateProjectionMatrix(); needsDraw = true;
       syncOutline(ol, br); syncOutline(olGlass, br);
     }
@@ -2050,7 +2127,8 @@ function startPage(){ (function(){
     }
     requestAnimationFrame(loop);
   }
-  makeBottle('promo-gl', 'promo-stage', {drag:true, spin:true, hw:1.12, hh:1.92});
+  makeBottle('promo-gl', 'promo-stage', {drag:true, spin:true, bx:-1.05, bz:-0.75, cx:0.0, hw:2.45, hh:2.45,
+    lookY:0.0, camY:0.9, duo:{ s:0.72, x:1.05, z:-0.1, yaw:-Math.PI / 4, roll:Math.PI * 0.72, capAt:[1.2, 0.75] }});   // 一瓶立著、一瓶斜 45 度躺著（瓶口朝鏡頭），瓶蓋放前面、膠囊灑出來
   makeBottle('buy-gl', 'buy-stage', {sway:true, yaw0:-0.25, pile:true, bx:-0.8, cx:0.3, hw:2.45, hh:2.2});
 })(); }
 // 3D 程式庫備援：主要來源載入失敗時，改用第二個來源
@@ -2131,6 +2209,30 @@ else {
     if (on) document.getElementById('promo').scrollIntoView({block:'center'});
   }
   window.addEventListener('hashchange', check); check(); apply();
+})();
+</script>
+<script>
+/* 藥瓶那一區：往下捲時，黑色從最上面一路往下漸層，捲到定位時整片變黑 */
+(() => {
+  const el = document.getElementById('promo'); if (!el) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // 減少動態：直接全黑
+  let last = -1, lastE = null; const ex = document.getElementById('explode'), exStage = document.getElementById('stage');   // 3D 拆解的畫面是 sticky 白底，漸層要畫在它上面
+  const run = () => {
+    const r = el.getBoundingClientRect(), vh = innerHeight || 1;
+    const p = Math.min(1, Math.max(0, (vh - r.top) / vh));            // 0＝這區剛從下面露出來、1＝頂到畫面最上面
+    const W = 0.75;                                                       // 漸層帶的長度（越大越慢慢填滿）
+    const e = Math.round((p * (1 + W) - W) * 1000) / 10;                // 黑色漸層的邊（%）
+    if (e !== last){ last = e;
+    el.style.background = e >= 100 ? '#0b0b0c' : `linear-gradient(to bottom, #0b0b0c ${e}%, #3a3a3d ${e + W * 30}%, #b8b8ba ${e + W * 70}%, #ffffff ${e + W * 100}%)`; }
+    // 再往下捲到 3D 拆解：黑色從上面接過來，邊往上退，捲到定位時變回白底
+    if (ex){
+      const t = ex.getBoundingClientRect().top, q = Math.min(1, Math.max(0, (vh - t) / (1.8 * vh)));   // 捲更長一段才退完
+      const B = 0.8 * vh, E = Math.round((1 - q) * (vh + B) - B);
+      if (E !== lastE){ lastE = E; exStage.style.background = E <= -B ? '' : `linear-gradient(to bottom, #0b0b0c ${E}px, #3a3a3d ${E + B * 0.3}px, #b8b8ba ${E + B * 0.7}px, #ffffff ${E + B}px)`; }
+    }
+  };
+  let q = 0; const tick = () => { if (!q) q = requestAnimationFrame(() => { q = 0; run(); }); };
+  addEventListener('scroll', tick, { passive: true }); addEventListener('resize', tick); run();
 })();
 </script>
 </body>

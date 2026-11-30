@@ -28,9 +28,9 @@ const FLYIN = {
   safetyMs: 2000, // 保險：動畫總長再多等這麼久仍沒結束就強制解鎖（毫秒）
 };
 
-const flyinSection = document.getElementById("flyin");
+const flyinSection = document.getElementById("flyin");   // 開場已經併進 02（袋子直接飛到商品圖位置），這段不存在時整段 01 都不跑
 let flyinAutoDone = null; // 自動播放結束時呼叫（由下方流程設定）
-const pouch = createPouchEntrance(document.getElementById("flyin-canvas"), {
+const pouch = flyinSection && createPouchEntrance(document.getElementById("flyin-canvas"), {
   zoom: FLYIN.zoom,
   onComplete: () => {
     if (flyinAutoDone) flyinAutoDone();
@@ -39,7 +39,7 @@ const pouch = createPouchEntrance(document.getElementById("flyin-canvas"), {
 
 // 01 區塊頂端在整頁中的位置
 const flyinTop = () =>
-  flyinSection.getBoundingClientRect().top + window.scrollY;
+  flyinSection ? flyinSection.getBoundingClientRect().top + window.scrollY : 0;
 // 導覽列高度（01 緊接在導覽列下面）
 const navHeight = () => document.querySelector(".nav")?.offsetHeight || 0;
 
@@ -111,7 +111,7 @@ function unlockScroll() {
   scrollLocked = false;
 }
 
-if (!reduceMotion) {
+if (!reduceMotion && flyinSection) {
   // idle＝等待觸發；playing＝自動播放中（鎖捲動）；done＝播完（已捲到 02 或停在後面）
   let state = "idle";
   let jumpTimer = null;
@@ -210,13 +210,17 @@ if (!reduceMotion) {
 // ===== 02 開場：3D 袋子停在左欄商品圖位置，原地緩慢擺動；右欄文字依序滑入 =====
 // 按住袋子左右拖曳可以 360 度旋轉，放開後帶慣性轉一下，再慢慢轉回正面
 const INTRO = {
-  zoom: 1.8, // 3D 袋子的繪製倍率（要比商品圖大，縮小貼齊時才清晰）
+  pouchSize: 0.85, // 袋子（連同貼布）的大小：商品圖高度的幾倍（1＝跟商品圖一樣高）
+  patchScale: 0.8, // 抽出來的三片貼布整體大小（1＝原本大小）
+  fov: 40, // 3D 鏡頭視角（太廣的話袋子停在左邊時會被拉歪）
+  from: [0.35, -1.45], // 飛入起點：畫面下方外面（-1~1）
+  via: [1.15, 0.3], // 飛行曲線的控制點：先往右邊繞上去，再轉進左邊商品圖的位置
   spinPerPx: 0.012, // 拖曳每 1px 轉多少（弧度；約 520px 轉一圈）
   spinFriction: 3, // 放開後慣性減速的快慢（越大停得越快）
   spinReturn: 0.06, // 慣性停下後轉回正面的速度（0~1，每格追上的比例）
   stagger: 0.12, // 文字依序出現的間隔（秒）
   triggerRatio: 0.6, // 區塊露出畫面多少比例時文字開始滑入
-  timeoutMs: 8000, // 模型太久沒載入就改顯示靜態圖
+  timeoutMs: 20000, // 模型太久沒載入就改顯示靜態圖（開場現在在第一頁，等久一點）
 };
 
 const introSection = document.getElementById("intro");
@@ -241,21 +245,41 @@ if (reduceMotion) {
   introSection.classList.add("is-3d");
 
   let placed = false; // 3D 袋子是否已對齊商品圖
-  const pouch2 = createPouchEntrance(introCanvas, { zoom: INTRO.zoom });
+  // 開場併進這一頁：袋子從右下角翻轉飛進來，直接停在左邊商品圖的位置，撕開、抽出貼布，貼布分成兩片停在袋子左右，最後右邊文字滑入
+  const pouch2 = createPouchEntrance(introCanvas, {
+    zoom: 1,
+    fov: INTRO.fov,
+    split: true,
+    patchScale: INTRO.patchScale,
+    from: INTRO.from,
+    via: INTRO.via,
+    onComplete: () => {
+      pouch2.setSway(true);
+      revealIntroText(true);
+    },
+  });
 
-  // 計算讓袋子對齊商品圖的位移與縮放，套用在 3D 畫布上
+  // 袋子停的位置和大小：用 3D 鏡頭直接對到商品圖（畫布鋪滿整個區塊，飛入時才看得到從畫面角落飛進來）
   function placeAtImage() {
-    const pouchRect = pouch2.getScreenRect({ upright: 1, sway: false }); // 轉正後的袋子外框
-    if (!pouchRect) return;
-    const box = introSection.getBoundingClientRect(); // 畫布未變形時與區塊同位置
+    const box = introSection.getBoundingClientRect();
     const img = introImg.getBoundingClientRect();
-    const scale = img.height / pouchRect.height;
-    const cx = pouchRect.x + pouchRect.width / 2;
-    const cy = pouchRect.y + pouchRect.height / 2;
-    const tx = img.left - box.left + img.width / 2 - cx;
-    const ty = img.top - box.top + img.height / 2 - cy;
-    introCanvas.style.transformOrigin = `${cx}px ${cy}px`;
-    introCanvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
+    const tx = ((img.left + img.width / 2 - box.left) / box.width) * 2 - 1;
+    const ty = -(((img.top + img.height / 2 - box.top) / box.height) * 2 - 1);
+    let zoom = 1, to = [tx, ty];
+    pouch2.setZoom(zoom);
+    pouch2.setPath({ to });
+    for (let i = 0; i < 3; i++) {
+      // 量轉正後、貼布還在袋子裡的外框，修正大小和位置（量三次就很準）
+      const r = pouch2.getScreenRect({ upright: 1, sway: false, at: pouch2.timeline.flyEnd });
+      if (!r || !r.height) return;
+      zoom *= (img.height * INTRO.pouchSize) / r.height;
+      pouch2.setZoom(zoom);
+      const r2 = pouch2.getScreenRect({ upright: 1, sway: false, at: pouch2.timeline.flyEnd });
+      const ex = (img.left + img.width / 2 - box.left - (r2.x + r2.width / 2)) / box.width * 2;
+      const ey = -(img.top + img.height / 2 - box.top - (r2.y + r2.height / 2)) / box.height * 2;
+      to = [to[0] + ex, to[1] + ey];
+      pouch2.setPath({ to });
+    }
   }
 
   // 載入失敗或太慢：改顯示靜態商品圖
@@ -265,7 +289,7 @@ if (reduceMotion) {
     pouch2.dispose();
   }
 
-  // 模型載入後：袋子停在飛入結束的姿勢並轉正，貼齊商品圖，開始緩慢擺動
+  // 模型載入後：對齊商品圖，從頭播整段開場
   Promise.race([
     pouch2.ready.then(() => true),
     wait(INTRO.timeoutMs).then(() => false),
@@ -274,14 +298,43 @@ if (reduceMotion) {
       fallbackToStatic();
       return;
     }
-    pouch2.seek(pouch2.timeline.flyEnd); // 不播飛入，直接用最後姿勢
-    pouch2.setUpright(1);
     placeAtImage();
     placed = true;
-    pouch2.setSway(true);
+    pouch2.seek(0);
     introSection.classList.add("is-ready"); // 顯示 3D 畫布
+    playIntro();
     enableIntroSpin();
+    // 從別段（或別頁按上一頁）回到這一段：整段開場重播
+    let leftIntro = false;
+    new IntersectionObserver(
+      ([en]) => {
+        // 看到這一段的比例（這段比畫面高時，以畫面高為準）
+        const seen = en.intersectionRect.height / Math.min(en.boundingClientRect.height, window.innerHeight);
+        if (seen < 0.15) leftIntro = true; // 真的離開這一段了
+        else if (leftIntro && seen > 0.6) {
+          leftIntro = false;
+          playIntro();
+        }
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    ).observe(introSection);
+    window.addEventListener("pageshow", (e) => { if (e.persisted) playIntro(); });
   });
+
+  // 從頭播開場：文字先收起來，袋子從頭飛進來
+  let soundTimer = 0;
+  function playIntro() {
+    introReveals.forEach((el) => {
+      el.style.transitionDelay = "0s";
+      el.classList.remove("is-revealed");
+    });
+    pouch2.setSway(false);
+    pouch2.setTilt(0, 0);
+    pouch2.seek(0);
+    pouch2.play();
+    clearTimeout(soundTimer);
+    soundTimer = setTimeout(() => window.playFrogSound?.(), (pouch2.timeline.patchEnd / 1.6) * 1000); // 貼布抽出來的瞬間：青蛙音效
+  }
 
   // ----- 拖曳旋轉：在商品圖範圍按住左右拖，袋子跟著轉（可轉 360 度）-----
   const introVisual = introImg.parentElement; // 商品圖外框（3D 畫布不接收滑鼠，改由這裡接）
@@ -357,21 +410,7 @@ if (reduceMotion) {
     }
   }
 
-  // 區塊露出足夠比例時，右欄文字依序滑入（只播一次）
-  const introObserver = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[0];
-      const seen = entry.intersectionRect.height;
-      const need =
-        Math.min(entry.boundingClientRect.height, window.innerHeight) *
-        INTRO.triggerRatio;
-      if (seen < need) return;
-      introObserver.disconnect();
-      revealIntroText(true);
-    },
-    { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] },
-  );
-  introObserver.observe(introSection);
+  // 右欄文字：等開場播完（貼布分好兩片）才滑入，見上面的 onComplete
 
   // 視窗大小改變：袋子重新對齊商品圖
   // 延後兩格，等 3D 模組先依新尺寸更新鏡頭再量測

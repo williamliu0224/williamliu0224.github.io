@@ -87,6 +87,9 @@ export function createFrogHeadGlass(THREE, opt = {}) {
     uP0: { value: new THREE.Color((C.palette || [])[0] || '#ffffff') }, uP1: { value: new THREE.Color((C.palette || [])[1] || '#ffffff') },
     uP2: { value: new THREE.Color((C.palette || [])[2] || '#ffffff') }, uP3: { value: new THREE.Color((C.palette || [])[3] || '#ffffff') },
   };
+  // 折射：opt.refract＝{ tex, rect, res, k, op }（都是 {value} 物件，可以多顆青蛙共用）→ 隔著泡泡看到後面的字會被放大、扭曲、邊緣帶一點彩色
+  const RF = opt.refract;
+  if (RF) Object.assign(UG, { uBgTex: RF.tex, uBgRect: RF.rect, uRes: RF.res, uRefrK: RF.k, uBgOp: RF.op });
   // 液態玻璃：先畫後半顆（較深，玻璃才有厚度），再畫前面那層（半透明＋邊光＋虹彩＋反射）
   const GLASS_FS = `
     uniform vec3 uTint, uRimCol, uL;
@@ -94,6 +97,12 @@ export function createFrogHeadGlass(THREE, opt = {}) {
     uniform float uRefl, uSwirl, uSwirlSpeed, uTime, uUsePal;
     uniform vec3 uP0, uP1, uP2, uP3; uniform vec4 uPw;
     varying vec3 vN; varying vec3 vV;
+    #ifdef REFRACT
+    uniform sampler2D uBgTex; uniform vec4 uBgRect; uniform vec2 uRes; uniform float uRefrK, uBgOp;
+    float bgA(vec2 p){ vec2 q = (p - uBgRect.xy) / uBgRect.zw;
+      if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 0.0;
+      return texture2D(uBgTex, q).a; }
+    #endif
     // 4 個色票繞一圈漸變（x 每加 1 繞完一圈）；uPw 是每段的長度，段越長那段的顏色越多
     vec3 pal(float x){
       float tot = uPw.x + uPw.y + uPw.z + uPw.w; x = fract(x) * tot;
@@ -115,7 +124,16 @@ export function createFrogHeadGlass(THREE, opt = {}) {
       float ndv = max(dot(n, v), 0.0);
       float wd = clamp((dot(n, L) + 0.5) / 1.5, 0.0, 1.0);
     #ifdef BACK
-      gl_FragColor = vec4(uTint * uBackDark * mix(0.8, 1.0, wd) * (1.0 + uGlow * 0.6), uBodyA * 0.85);
+      vec3 backCol = uTint * uBackDark * mix(0.8, 1.0, wd) * (1.0 + uGlow * 0.6);
+      #ifdef REFRACT
+        // 泡泡範圍先畫一層「被折射過的背景」（白底＋後面的字），蓋掉原本直直看到的字；越靠邊緣扭得越厲害，紅綠藍錯開一點像透鏡的色差
+        vec2 uv = gl_FragCoord.xy / uRes;
+        vec2 off = n.xy * uRefrK * (0.35 + 0.65 * (1.0 - ndv));
+        vec3 ink = vec3(bgA(uv - off * 1.05), bgA(uv - off), bgA(uv - off * 0.95)) * uBgOp;
+        gl_FragColor = vec4(mix(vec3(1.0) - ink, backCol, uBodyA * 0.85), 1.0);
+      #else
+      gl_FragColor = vec4(backCol, uBodyA * 0.85);
+      #endif
     #else
       float F = pow(1.0 - ndv, uRimPow);
       vec3 sat = clamp(uTint + (uTint - vec3(dot(uTint, vec3(0.333)))) * 0.6, 0.0, 1.0);   // 更飽和的螢光色
@@ -164,7 +182,7 @@ export function createFrogHeadGlass(THREE, opt = {}) {
     uniforms: { uCol: { value: new THREE.Color(hex) }, uGlow: { value: C.pearlGlow }, uSheen: { value: C.pearlSheen }, uSpec: { value: C.pearlSpec }, uL: L },
     vertexShader: VS, fragmentShader: FROST_FS, transparent: !!transparent,
   });
-  const backMat = new THREE.ShaderMaterial({ uniforms: UG, vertexShader: VS, fragmentShader: GLASS_FS, defines: { BACK: '' }, side: THREE.BackSide, transparent: true, depthWrite: false });
+  const backMat = new THREE.ShaderMaterial({ uniforms: UG, vertexShader: VS, fragmentShader: GLASS_FS, defines: RF ? { BACK: '', REFRACT: '' } : { BACK: '' }, side: THREE.BackSide, transparent: true, depthWrite: false });
   const frontMat = new THREE.ShaderMaterial({ uniforms: UG, vertexShader: VS, fragmentShader: GLASS_FS, transparent: true, depthWrite: false });
   const pearlMat = frost(C.pearlCol), mouthMat = frost(C.mouthCol, true);
 

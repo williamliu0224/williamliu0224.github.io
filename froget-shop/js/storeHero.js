@@ -99,8 +99,16 @@ export function createStoreHero(opts) {
   const pouchKit = createPouchKit(THREE, opts.textureUrl || 'img/store-pouch-texture.jpg');
 
   // 青蛙玻璃：建一次，其他用 clone（共用幾何和材質，比較省）
-  function makeFrog(width, order) {
-    const f = createFrogHeadGlass(THREE, Object.assign({}, P.glass, { width, renderOrder: order, segments: order < 5 ? [144, 100] : [72, 50] }));
+  // 背景大字（css 的 .store-hero::before）也放一份進 3D：大細胞會把它折射，看起來像隔著泡泡看字
+  const REFR = {
+    tex: { value: new THREE.TextureLoader().load(opts.bgTextUrl || 'img/store-hero-bg.png') },
+    rect: { value: new THREE.Vector4(0, 0, 1, 1) },   // 字在畫面上的位置（0～1，左下為原點）
+    res: { value: new THREE.Vector2(1, 1) },          // 畫布實際像素
+    k: { value: 0.012 },                              // 折射強度（越大扭越多）
+    op: { value: 1 },
+  };
+  function makeFrog(width, order, refract) {
+    const f = createFrogHeadGlass(THREE, Object.assign({}, P.glass, { width, renderOrder: order, segments: order < 5 ? [144, 100] : [72, 50] }, refract ? { refract: REFR } : {}));
     return f;
   }
   // 大細胞：後半顆先畫、前層最後畫，原子夾在中間
@@ -114,9 +122,9 @@ export function createStoreHero(opts) {
   }
 
   // 主細胞（會拉長、縮腰）
-  const main = makeFrog(P.cellWidth, 1); setCellOrder(main); scene.add(main.group);
+  const main = makeFrog(P.cellWidth, 1, true); setCellOrder(main); scene.add(main.group);
   // 分裂後的兩顆
-  const cellL = makeFrog(P.cellAfter, 1); setCellOrder(cellL); scene.add(cellL.group);
+  const cellL = makeFrog(P.cellAfter, 1, true); setCellOrder(cellL); scene.add(cellL.group);
   const cellR = { group: cellL.group.clone() }; scene.add(cellR.group);
 
   // 主細胞變形用：記住原本的頂點
@@ -156,7 +164,7 @@ export function createStoreHero(opts) {
   }
 
   // 小泡泡（原子）：玻璃前層畫在內容物後面
-  const atomProto = makeFrog(1, 10);
+  const atomProto = makeFrog(1, 10, true);   // 小泡泡也折射：撐破後留下的商品泡泡一直都有透過泡泡看字的感覺
   // 膠囊裡的「04 靈感濃縮核」：萊姆綠液態玻璃青蛙頭（跟不累不累丸頁同一顆：寬 0.6×0.75，待在下殼中央）
   // 用 frogHeadGlass 的預設參數＝原本的螢光綠玻璃；畫順序排在下殼玻璃前面，才是隔著玻璃看到牠
   const coreProto = createFrogHeadGlass(THREE, { width: 0.45, renderOrder: 21, sway: 0, segments: [72, 50] });
@@ -294,7 +302,7 @@ export function createStoreHero(opts) {
       // 撐破前：被裡面的原子頂到微微變大、抖動
       const press = seg(t, [T['11'][0], tBurst]);
       const swell = 1 + 0.1 * eIn(press) + 0.015 * Math.sin(now * 40) * press;
-      g.position.set(cx, cy + 0.04 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6)), 0);
+      g.position.set(cx, cy + 0.09 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6)), 0);
       g.scale.set(swell * (1 - v * 0.55), swell * (1 + v), swell * (1 - v * 0.55));
       // 結尾：轉頭看滑鼠
       const look = seg(t, T['10']);
@@ -371,6 +379,7 @@ export function createStoreHero(opts) {
             if (t > tBurst) {
               // 撐破後只剩商品泡泡：點一下就上下壓扁再彈回來（果凍感）
               const cb = L === 3 ? bounce(now - clickBounce[k], CLICK_AMP) : 0;
+              if (L === 3) m.position.y += 0.09 * Math.sin(now * 1.2 + (k === 'a' ? 0 : 1.6));   // 商品泡泡上下飄
               m.scale.set(s * (1 - cb * 0.55), s * (1 + cb), s * (1 - cb * 0.55));
             } else m.scale.set(s * csx, s * csy, s * csx);
             m.visible = true;
@@ -379,7 +388,7 @@ export function createStoreHero(opts) {
       }
       // 小泡泡裡的貼布／膠囊慢慢轉
       // 每顆輕輕自轉（整顆泡泡微微擺頭＋裡面的貼布／膠囊慢慢轉）；分裂後幅度小一點
-      const famp = P.float * (split ? 0.35 : lerp(1, 0.35, eIO(seg(t, T['02']))));
+      const famp = P.float * (split ? 0.8 : lerp(1, 0.8, eIO(seg(t, T['02']))));   // 擺動幅度（分裂後原本 0.35，加大）
       lv.forEach((arr) => arr.forEach((m) => {
         if (!m.visible) return;
         const sp = m.userData.spin, c = m.userData.content;
@@ -445,8 +454,16 @@ export function createStoreHero(opts) {
     camera.position.z = Math.max(zW, zH);
     camera.updateProjectionMatrix();
     capKit.syncOutlines(renderer);
+    // 背景大字的位置：照 css 的 --bgt-* 數值算（跟 .store-hero::before 同一套）
+    const host = canvas.parentElement, cs = getComputedStyle(host), num = (k, d) => parseFloat(cs.getPropertyValue(k)) || d;
+    const tw = Math.min(w * num('--bgt-w', 99) / 100, num('--bgt-max', 1500)), th = tw * 729 / 2400;
+    const left = (w - tw) * num('--bgt-x', 50) / 100, top = (h - th) * num('--bgt-y', 35) / 100;
+    REFR.rect.value.set(left / w, 1 - (top + th) / h, tw / w, th / h);
+    REFR.op.value = num('--bgt-op', 1);
+    renderer.getDrawingBufferSize(REFR.res.value);
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+  window.__storeHeroBg = { refresh: resize, refr: REFR };   // 給調整表（store.html#tune）用：改了背景大字的數值後重新對位置、調折射強度
 
   // ---------- 互動：滑鼠看、移到球上 Q 彈 ----------
   // 滑鼠／手指在哪一顆青蛙泡泡上（用畫布的位置算，放進網站裡也準）

@@ -12,6 +12,26 @@
   background: var(--white);
 }
 
+/* 背景大字「FROGet "PRODUCT"」：墊在青蛙泡泡後面（畫布在它上面） */
+/* 背景大字的數值集中在這裡 */
+.store-hero {
+  --bgt-w: 99%;        /* 大字寬度（佔畫面寬） */
+  --bgt-max: 1500px;   /* 大字最寬 */
+  --bgt-x: 50%;        /* 左右位置（50%＝置中） */
+  --bgt-y: 35%;        /* 上下位置（50%＝置中，數字越小越上面） */
+  --bgt-op: 1;         /* 深淺（1＝全黑，越小越淡） */
+  --bgt-blur: 0px;       /* 模糊 */
+}
+.store-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../img/store-hero-bg.png") var(--bgt-x) var(--bgt-y) / min(var(--bgt-w), var(--bgt-max)) auto no-repeat;
+  opacity: var(--bgt-op);
+  filter: blur(var(--bgt-blur));
+  pointer-events: none;
+}
+
 .store-hero-canvas {
   position: absolute;
   inset: 0;
