@@ -21,7 +21,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { makeFourLayerPatch } from "./patch.js";
+import { makeFourLayerPatch } from "./patch.js?v=20261201a";
 
 // ---------- 定案參數（取自說明檔「規格一」）----------
 const DEFAULTS = {

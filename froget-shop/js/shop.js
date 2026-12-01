@@ -3,9 +3,9 @@
 // 00 商店首頁、01 貼布飛入、02 開場、03 運作原理、04 規格數字、05 貼布構造、06 購買
 // 本檔以 ES module 載入（patch.html 用 type="module"），才能匯入 3D 模組
 
-import { createPouchEntrance } from "./pouchEntrance.js";
-import { createLayersFx } from "./layersFx.js";
-import { createScreenPatch } from "./screenPatch.js";
+import { createPouchEntrance } from "./pouchEntrance.js?v=20261201a";
+import { createLayersFx } from "./layersFx.js?v=20261201a";
+import { createScreenPatch } from "./screenPatch.js?v=20261201a";
 
 // 使用者是否開啟「減少動態效果」
 const reduceMotion = window.matchMedia(

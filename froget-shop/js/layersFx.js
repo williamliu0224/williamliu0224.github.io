@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { makeFourLayerPatch } from './patch.js';
+import { makeFourLayerPatch } from './patch.js?v=20261201a';
 
 // ---------- 時間軸（故事時間，秒，取自說明檔「規格二」）----------
 const S = {
