@@ -375,7 +375,7 @@ body.shop-page {
   padding: 32px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--spec-gap, 16px);
   border: 1px solid var(--ink-line);
   border-radius: var(--radius-lg);
   background: var(--white);
@@ -393,15 +393,47 @@ body.shop-page {
 
 .spec-number {
   /* 字級與不累不累丸頁「產品說明」統一：大螢幕 65、往下等比例縮（平板以下固定 52） */
-  font-size: clamp(38px, 5.6vw, 65px);
+  font-size: calc(clamp(38px, 5.6vw, 65px) * var(--spec-num-k, 1));
   font-weight: 500;
   line-height: var(--lh-tight);
   color: var(--lime-500);
   -webkit-text-stroke: 1px var(--ink-line); /* 1px 文字邊框 */
 }
 
+.spec-title-keys {
+  /* 小標換成快捷鍵：鍵帽＋功能名稱 */
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.spec-fn {
+  color: var(--ink-900);
+}
+.spec-keys {
+  /* 快捷鍵鍵帽：萊姆綠、黑框、底下一條陰影像實體按鍵；大小跟著卡片寬度縮（三個鍵也放得下） */
+  display: inline-flex;
+  gap: 0.18em;
+  font-size: calc(var(--spec-key-k, 2) * 1em); /* 小標只剩快捷鍵：鍵帽放大 */
+}
+.spec-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 0.22em;
+  border: 1px solid var(--ink-line);
+  border-radius: 0.28em;
+  background: var(--lime-500);
+  box-shadow: 0 0.1em 0 var(--ink-line);
+  font-family: inherit;
+  font-size: 1em;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-900);
+}
+
 .spec-unit {
-  font-size: clamp(var(--fs-20), 1.9vw, var(--fs-28)); /* 與不累不累丸頁統一：20～28 */
+  font-size: calc(clamp(var(--fs-20), 1.9vw, var(--fs-28)) * var(--spec-unit-k, 1)); /* 與不累不累丸頁統一：20～28 */
   color: var(--ink-600);
   line-height: var(--lh-tight);
 }
@@ -416,11 +448,30 @@ body.shop-page {
   letter-spacing: 0.08em;
 }
 
+.shop-specs {
+  /* 04 卡片小字的調整值：每行幾個字、行高、字距（字距以字寬的比例計） */
+  --spec-cpl: 17;
+  --spec-lh: 1.85;
+  --spec-ls: 0.04;
+  --spec-fs-k: 1.26; /* 小字大小倍率（卡片放不下時會自動縮回） */
+  --spec-num-k: 0.88; /* 大數字大小倍率 */
+  --spec-unit-k: 0.68; /* 單位（秒、小時…）大小倍率 */
+  --spec-key-k: 1.35; /* 鍵帽大小（小標字級的幾倍） */
+  --spec-gap: 23px; /* 卡片裡上下各塊的間距 */
+}
 .spec-body {
-  font-size: clamp(var(--fs-14), 1.05vw, var(--fs-16)); /* 與不累不累丸頁統一：14～16 */
-  line-height: var(--lh-body);
+  /* 每一行字數一樣多：左右對齊撐滿；任何字都可以換行，才不會因為標點被擠到下一行而讓某行少一個字 */
+  /* 字級維持 14～16（卡片太窄時才縮小），寬度剛好裝下「每行字數」個字 */
+  font-size: min(calc(clamp(var(--fs-14), 1.05vw, var(--fs-16)) * var(--spec-fs-k, 1)), calc(100cqw * 0.995 / (var(--spec-cpl) * (1 + var(--spec-ls)))));
+  width: calc(var(--spec-cpl) * (1 + var(--spec-ls)) * 1em);
+  max-width: 100%;
+  line-height: var(--spec-lh);
   color: var(--ink-600);
-  letter-spacing: var(--ls-body);
+  letter-spacing: calc(var(--spec-ls) * 1em);
+  text-align: justify;
+  text-justify: inter-character;
+  line-break: anywhere;
+  word-break: break-all;
 }
 
 /* 進場前：卡片在畫面右側外面（由 JS 加上 is-anim 才生效，沒有 JS 時直接顯示） */
@@ -822,7 +873,7 @@ body.shop-page {
 /* 04 規格數字：平板以下大數字固定 52（與不累不累丸頁統一） */
 @media (max-width: 1100px) {
   .spec-number {
-    font-size: 52px;
+    font-size: calc(52px * var(--spec-num-k, 1));
   }
 }
 

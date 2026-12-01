@@ -51,6 +51,16 @@ const ss = (x) => {
   x = clamp01(x);
   return x * x * (3 - 2 * x);
 };
+// 左右兩片貼布的調整值（落點位置、傾斜、大小…）；調整表會改這裡的數字
+const SIDE_TUNE = {
+  landX: 0.092, // 落點：離中間多遠（越大越往外）
+  landY: -0.007,  // 落點：高低（越大越高）
+  landZ: 0.009, // 落點：離袋子正面多遠（越大越往前、越靠近鏡頭）
+  tilt: 0.49,   // 落地後的傾斜（越大越斜，往外傾）
+  outX: 0.16,  // 飛行途中甩出去多遠
+  riseY: 0.285, // 從袋口往上竄多高
+  size: 1.03,      // 落地後的大小倍率
+};
 const outCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
 const outBack = (x) => {
   x = clamp01(x);
@@ -79,8 +89,10 @@ export function createPouchEntrance(container, options = {}) {
   T.patchEnd = T.patchStart + 0.45 * P.finale;
   T.total = Math.max(T.patchEnd, T.dropEnd) + 0.8; // 最後留 0.8 秒給 Q 彈
   if (P.split) {
-    T.splitStart = T.patchEnd + 0.3; // 抽出來彈一下後，分成兩片
-    T.splitEnd = T.splitStart + 0.65;
+    T.splitStart = T.patchEnd + 0.3; // 抽出來彈一下後，左右兩片從中間飛出來
+    T.splitDur = 1.5; // 每一片：從袋子裡抽出來（先一半、再全部）＋飛到定位的時間
+    T.splitGap = 0.45; // 左邊先出來、右邊晚這麼久
+    T.splitEnd = T.splitStart + T.splitGap + T.splitDur;
     T.total = T.splitEnd + 0.7; // 兩片落定後再 Q 彈一下
   }
 
@@ -298,7 +310,36 @@ export function createPouchEntrance(container, options = {}) {
       patch0 = patch.position.clone();
       if (P.split) {
         // 左右兩片：再做兩片一樣的四層貼布（不用 clone，四層貼布裡有自訂物件，clone 會出錯）；中間那片留在袋口
-        const extra = () => { const g = makeFourLayerPatch(THREE, RoundedBoxGeometry, { transparentBackground: true }).group; g.position.copy(patch.position); g.visible = false; p1.parent.add(g); return g; };
+        // 左右兩片用細網格版（gridSlabs），才能被彎曲：頂點在畫面上算彎度，貼布飛出來時線條是軟軟的曲線
+        const extra = () => {
+          const four2 = makeFourLayerPatch(THREE, RoundedBoxGeometry, { transparentBackground: true, gridSlabs: true });
+          const g = four2.group, U = { uBend: { value: 0 }, uWave: { value: 0 }, uPhase: { value: 0 } };
+          const mats = new Set(); g.traverse((o) => { if (o.isMesh) mats.add(o.material); });
+          mats.forEach((m) => {
+            m.onBeforeCompile = (sh) => {
+              Object.assign(sh.uniforms, U);
+              sh.vertexShader = "uniform float uBend, uWave, uPhase;\n" + sh.vertexShader
+                // 法線跟著彎度一起轉，光影才會順著曲面走，不會看起來像一層層剝開（脫模）
+                .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
+                  float ybN = position.y + 0.07;
+                  float dzdy = 2.0 * uBend * ybN + uWave * (55.0 * cos(position.y * 55.0 + uPhase) * ybN + sin(position.y * 55.0 + uPhase));
+                  objectNormal = normalize(vec3(objectNormal.x, objectNormal.y - dzdy * objectNormal.z, objectNormal.z));`)
+                .replace("#include <project_vertex>", `
+                vec4 pp = vec4(transformed, 1.0);
+                #ifdef USE_INSTANCING
+                  pp = instanceMatrix * pp;
+                #endif
+                float yb = pp.y + 0.07;                                   // 從貼布底邊算起（底邊不動、越上面彎越多）
+                pp.z += uBend * yb * yb + uWave * sin(pp.y * 55.0 + uPhase) * yb;
+                vec4 mvPosition = modelViewMatrix * pp;
+                gl_Position = projectionMatrix * mvPosition;`);
+            };
+            m.customProgramCacheKey = () => "patchBend";
+            m.needsUpdate = true;
+          });
+          g.userData.bend = U;
+          g.position.copy(patch.position); g.visible = false; p1.parent.add(g); return g;
+        };
         patchB = extra();
         patchC = extra();
       }
@@ -388,28 +429,70 @@ export function createPouchEntrance(container, options = {}) {
     patch.scale.set(PSC * (1 - wob * 0.5), PSC * (1 + wob), PSC);
     patch.rotation.set(0, 0, Math.sin(clamp01(pk) * Math.PI) * 0.04);
 
-    // 再多兩片：一開始藏在袋子正後方，從後面往左右滑出來、像扇子一樣扇開（從底部當支點），落定後 Q 彈
+    // 再多兩片：從袋子裡面抽出來——先抽出一半、軟軟地頓一下晃一晃，再整片抽出，
+    // 然後由小變大、往前朝鏡頭飛到袋子前面左右兩側（左邊先、右邊後），落地像果凍一樣晃
     if (P.split && patchB) {
-      const raw = (time - T.splitStart) / (T.splitEnd - T.splitStart);
-      const k = outBack(raw), kk = clamp01(raw);
-      patchB.visible = patchC.visible = raw > 0;
-      const top = patch0.y + 0.095;
-      const w2 = Math.max(0, time - T.splitEnd);
-      const wob2 = w2 > 0 ? Math.sin(w2 * 20) * Math.exp(-w2 * 6) * 0.05 : 0;
-      const fan = 0.42; // 扇開角度（弧度）
-      const H = 0.14; // 貼布高度
-      [[patchB, -1], [patchC, 1]].forEach(([pt, side]) => {   // 中間那片（patch）留在袋口不動
+      const top = patch0.y + 0.095; // 整片抽出來的高度（跟中間那片一樣）
+      const TUNE = SIDE_TUNE;
+      const PULL = 0.55; // 前 55%：從袋子裡抽出來
+      const ZB = patch0.z - 0.0025; // 左右兩片在袋子裡的位置：中間那片的後面
+      [[patchB, -1, 0], [patchC, 1, T.splitGap]].forEach(([pt, side, delay]) => {   // 中間那片（patch）留在袋口不動
+        const raw = (time - T.splitStart - delay) / T.splitDur;
+        pt.visible = raw > 0;
         if (raw <= 0) return;
-        const a = -side * fan * k;
-        const y0 = patch0.y + 0.03; // 扇子的位置（袋子正後方）
-        pt.position.set(
-          patch0.x + side * 0.03 * k - Math.sin(a) * H * 0.5, // 繞底部當支點轉，上面那端往外甩
-          y0 + (Math.cos(a) - 1) * H * 0.5,
-          patch0.z - 0.022, // 一直在袋子後面
-        );
-        pt.rotation.set(0, 0, a);
-        const sc = (1 + 0.08 * kk) * P.patchScale; // 比原本大一點（再乘上整體大小）
-        pt.scale.set(sc * (1 - wob2 * 0.5), sc * (1 + wob2), sc);
+        const kk = clamp01(raw);
+        const sec = Math.max(0, raw) * T.splitDur; // 這片開始後經過幾秒
+        let x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, grow;
+        if (kk < PULL) {
+          // 抽出來：0～40% 抽到一半 → 40～55% 停一下、軟軟地晃 → 再一口氣抽完
+          const pa = kk / PULL;
+          const half = 0.5;
+          const h = pa < 0.45 ? half * outCubic(pa / 0.45)
+            : pa < 0.62 ? half
+            : half + (1 - half) * ss((pa - 0.62) / 0.38);
+          const wob = pa > 0.4 ? Math.sin((pa - 0.4) * 30) * Math.exp(-(pa - 0.4) * 9) : 0; // 抽到一半的軟Q晃動
+          x = patch0.x;                           // 從袋口正中間抽出來（跟中間那片同一個位置）
+          y = patch0.y + 0.095 * h;
+          z = ZB;                                 // 在中間那片後面、袋子裡面：袋子正面會擋住，不會透過包裝看到
+          rx = 0.22 * wob;          // 上半截往前後彎
+          rz = side * 0.08 * wob;   // 左右扭一下
+          sy = 1 + 0.08 * wob + 0.06 * Math.sin(Math.PI * pa); // 被拉長
+          sx = 1 - 0.05 * wob;
+          grow = 0.85;
+        } else {
+          // 飛出來（軟Q）：從袋口正中間、中間那片後面往上竄高，整片高過袋口後才往前、往左右甩出去，
+          // 由小變大，最後落在袋子前面兩側（往前的時候底下已經沒有袋子，不會穿過包裝）
+          const f = (kk - PULL) / (1 - PULL), e = ss(f);
+          const P0 = [patch0.x, top, ZB];
+          const P1 = [patch0.x + side * 0.008, patch0.y + TUNE.riseY, ZB];              // 先從中間往正上方竄高（還在中間那片後面）
+          const P2 = [patch0.x + side * TUNE.outX, patch0.y + 0.155, patch0.z + 0.035]; // 高過袋口後才往前、往外
+          const P3 = [patch0.x + side * TUNE.landX, patch0.y + TUNE.landY, patch0.z + TUNE.landZ];  // 停的位置：貼近袋子兩側、袋子前面一點點
+          const u = 1 - e, B = [u * u * u, 3 * u * u * e, 3 * u * e * e, e * e * e];
+          x = B[0] * P0[0] + B[1] * P1[0] + B[2] * P2[0] + B[3] * P3[0];
+          y = B[0] * P0[1] + B[1] * P1[1] + B[2] * P2[1] + B[3] * P3[1];
+          z = B[0] * P0[2] + B[1] * P1[2] + B[2] * P2[2] + B[3] * P3[2];
+          const tw = Math.sin(Math.PI * Math.min(1, f));                      // 飛的途中翻一下，到定位擺正
+          rx = 0.22 * tw; ry = -side * 0.28 * tw; rz = -side * (TUNE.tilt * e + 0.3 * tw);   // 落地後斜放（往外傾）
+          const stretch = Math.max(0, 1 - f / 0.3);                         // 剛離開袋口那下被甩長一點點
+          sx = 1 - 0.06 * stretch; sy = 1 + 0.1 * stretch;
+          grow = 0.85 + 0.15 * ss(f);
+        }
+        // 落地：果凍晃動
+        const w = Math.max(0, sec - T.splitDur * 0.95);
+        const jelly = w > 0 ? Math.sin(w * 18) * Math.exp(-w * 5) * 0.12 : 0;
+        // 軟：抽出來和飛的時候，貼布本身彎成曲線、像布一樣波動；落地後跟著果凍一起晃，最後攤平
+        const BU = pt.userData.bend;
+        if (BU) {
+          const flying = kk < PULL ? 0 : Math.sin(Math.PI * Math.min(1, (kk - PULL) / (1 - PULL)));
+          const pulling = kk < PULL ? Math.sin(Math.PI * kk / PULL) : 0;
+          BU.uBend.value = -0.7 * pulling + 1.1 * flying * (kk < PULL + 0.12 ? -1 : 1) + 4 * jelly;   // 抽出來時往後彎（不會穿出袋子正面），飛的時候軟軟地前後甩   // 抽出來時往後彎（不會穿出袋子正面），飛的時候輕輕往前後甩（整片一起彎，不會變形過頭）
+          BU.uWave.value = 0.002 * pulling + 0.005 * flying;                                                  // 波浪
+          BU.uPhase.value = sec * 14.0;
+        }
+        const g = grow * P.patchScale * (1 + (TUNE.size - 1) * (kk < PULL ? 0 : ss((kk - PULL) / (1 - PULL))));
+        pt.position.set(x, y, z);
+        pt.rotation.set(rx, ry, rz);
+        pt.scale.set(g * sx * (1 + jelly), g * sy * (1 - jelly), g);
       });
     }
   }

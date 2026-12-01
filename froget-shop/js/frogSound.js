@@ -46,7 +46,9 @@
     { selector: ".layer-box" }, // 商店 05 說明卡（動畫播完才能懸停）
   ];
 
-  hoverTargets.forEach(function (target) {
+  // 已取消：滑鼠碰到（移入）時不再播青蛙叫；要恢復把 HOVER_SOUND 改成 true
+  var HOVER_SOUND = false;
+  if (HOVER_SOUND) hoverTargets.forEach(function (target) {
     document.querySelectorAll(target.selector).forEach(function (el) {
       el.addEventListener("mouseenter", function () {
         if (target.canBounce && !target.canBounce(el)) return;

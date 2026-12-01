@@ -138,25 +138,33 @@
     const GLASS_VS = `varying vec3 vN; varying vec3 vV; varying vec3 vP;
       void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
     const GLASS_FS = `uniform float yb; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      // 攝影棚環境：左上大柔光箱、右邊細長燈條、頂燈、白色桌面和地平線（玻璃會把這些反射出來，才有玻璃感）
+      vec3 envC(vec3 r){
+        vec3 e = vec3(0.025);
+        float b1 = smoothstep(0.30, 0.20, abs(r.x + 0.52)) * smoothstep(0.40, 0.28, abs(r.y - 0.32)) * smoothstep(-0.2, 0.1, r.z);
+        float b2 = smoothstep(0.05, 0.012, abs(r.x - 0.6)) * smoothstep(0.62, 0.42, abs(r.y - 0.05)) * smoothstep(-0.2, 0.1, r.z);
+        float b3 = smoothstep(0.72, 0.95, r.y);
+        float fl = smoothstep(-0.04, -0.4, r.y) * 0.28;
+        float hz = exp(-pow((r.y + 0.03) / 0.035, 2.0)) * 0.45;
+        return e + vec3(1.7) * b1 + vec3(1.35) * b2 + vec3(0.8) * b3 + vec3(fl + hz);
+      }
       void main(){
         vec3 n = normalize(vN), v = normalize(vV); if (!gl_FrontFacing) n = -n;
         float ndv = clamp(abs(dot(n, v)), 0.0, 1.0), edge = 1.0 - ndv;
-        // 玻璃感加強：正面更透明、邊緣更厚更暗（帶一點冷藍綠）、反光更銳利更亮
-        float a = mix(0.66, 0.98, pow(edge, 1.35));                             // 黑玻璃：正面只透一點點（隱約看得到膠囊）、側邊不透
-        a = max(a, 0.88 * (1.0 - smoothstep(0.0, 0.2, vP.y - yb)));            // 厚玻璃瓶底
-        vec3 c = mix(vec3(0.10, 0.10, 0.11), vec3(0.02, 0.02, 0.025), pow(edge, 1.1));  // 黑色（煙燻）玻璃：中間半透看得到膠囊、邊緣厚的地方接近全黑
-        float s1 = exp(-pow((n.x + 0.52) / 0.05, 2.0)) * smoothstep(-0.6, 0.2, n.y + 0.4);    // 主反光條（更細更亮）
-        s1 += 0.55 * exp(-pow((n.x + 0.34) / 0.018, 2.0)) * smoothstep(-0.6, 0.2, n.y + 0.4); // 主反光旁的細亮線
-        float s2 = exp(-pow((n.x - 0.64) / 0.03, 2.0));                                       // 右邊的細反光
-        vec3 L = normalize(vec3(-0.45, 0.6, 0.7));
-        float sp = pow(max(dot(n, normalize(L + v)), 0.0), 170.0);                          // 肩部亮點
-        float rim = pow(edge, 4.0);
+        float F = 0.07 + 0.93 * pow(edge, 4.0);                                   // 菲涅耳：正面幾乎不反光、邊緣像鏡子
+        vec3 refl = envC(reflect(-v, n));
+        float a = mix(0.12, 0.88, pow(edge, 2.6));                                  // 黑玻璃：正面透得清楚看得到膠囊，邊緣厚的地方深
+        a = max(a, 0.9 * (1.0 - smoothstep(0.0, 0.22, vP.y - yb)));               // 厚玻璃瓶底
         #ifdef BACK
-          s1 *= 0.3; s2 *= 0.3; sp = 0.0; a *= 0.6;
+          F *= 0.45; a *= 0.5;                                                    // 後面那片玻璃：反光淡一點
         #endif
-        c += vec3(1.15) * s1 + vec3(0.8) * s2 + vec3(1.2) * sp + vec3(0.45, 0.45, 0.48) * rim;   // 邊緣一圈淡淡的灰白光，黑玻璃的輪廓才出得來
-        a = max(a, max(min(s1, 1.0) * 0.95, max(s2 * 0.75, sp)));
-        gl_FragColor = vec4(c, a); }`;
+        #ifdef INNER
+          a = mix(0.02, 0.6, pow(edge, 2.5)); F *= 0.7;                           // 內壁：只有邊緣一圈，看得出玻璃厚度
+        #endif
+        vec3 R = refl * mix(0.45, 1.6, F);                                      // 柔光箱、燈條的反光正面也看得到，越靠邊越亮
+        float rl = max(max(R.r, R.g), R.b);
+        vec3 c = vec3(0.05, 0.05, 0.06) + R;                                      // 煙燻黑的玻璃色＋反射
+        gl_FragColor = vec4(c, clamp(a + rl * 0.9, 0.0, 1.0)); }`;
     const bodyGeo = new THREE.LatheGeometry(prof, 128);
     const glassBack = new THREE.Mesh(bodyGeo, new THREE.ShaderMaterial({ uniforms:{yb:{value:yB}}, defines:{BACK:''}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, side:THREE.BackSide, transparent:true, depthWrite:true }));
     glassBack.renderOrder = 1; g.add(glassBack);
@@ -164,6 +172,12 @@
     const body = new THREE.Mesh(bodyGeo, new THREE.ShaderMaterial({ uniforms:{yb:{value:yB}}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, transparent:true, depthWrite:false }));
     body.renderOrder = 3; g.add(body);
     const bodyOl = outline(body, 0, olGlass); bodyOl.renderOrder = 2;
+    // 玻璃厚度：在裡面再做一層內壁（往內縮 GT、瓶底墊高成厚玻璃底），內壁的邊緣亮線和外壁之間那條暗帶就是玻璃的厚度
+    { const GT = 0.07, cut = prof.findIndex(v => v.y >= NT - LIP);
+      const inProf = prof.slice(0, cut).map(v => new THREE.Vector2(Math.max(0.001, v.x - GT), Math.max(v.y, yB + 0.2)));
+      inProf.push(new THREE.Vector2(NR - GT, NT - LIP));
+      const inner = new THREE.Mesh(new THREE.LatheGeometry(inProf, 128), new THREE.ShaderMaterial({ uniforms:{yb:{value:-99}}, defines:{INNER:''}, vertexShader:GLASS_VS, fragmentShader:GLASS_FS, transparent:true, depthWrite:false }));
+      inner.renderOrder = 2.5; g.add(inner); }
     // 瓶脖子細節：支撐環＋螺紋（蓋子打開時看得到）
     { const neckRing = new THREE.Mesh(new THREE.TorusGeometry(NR + 0.012, 0.03, 12, 96), body.material); neckRing.rotation.x = Math.PI / 2; neckRing.position.y = yT + 0.5; neckRing.renderOrder = 3; g.add(neckRing);
       class Helix extends THREE.Curve { getPoint(t, o = new THREE.Vector3()){ const a = t * Math.PI * 2 * 2.2; return o.set(Math.sin(a) * (NR + 0.004), yT + 0.64 + t * 0.24, Math.cos(a) * (NR + 0.004)); } }
