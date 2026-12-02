@@ -78,13 +78,14 @@ img{display:block}
 .hero-tags{display:flex;flex-wrap:wrap;gap:12px}
 
 /* ===== 01 包裝（對應網站的 02 開場：粉紅底、左商品右文字） ===== */
-.promo{position:relative;display:flex;align-items:center;min-height:var(--vh);background:#0b0b0c;color:#fff}   /* 整區黑底，跟開場的黑直接接在一起 */
-.promo .promo-title,.promo .promo-sub,.promo .promo-desc{color:#fff}
-.promo .shop-badge{background:transparent;border-color:rgba(255,255,255,.7);color:#fff}   /* 撐滿一整個畫面：停在這裡時看不到下一段 */
+.promo{position:relative;display:flex;align-items:center;min-height:var(--vh);background:#fff;color:var(--ink-900)}   /* 撐滿一整個畫面：停在這裡時看不到下一段 */
+/* 開場 → 藥瓶：黑色從上面蓋下來，底邊是一道柔和的拱形，拱形邊緣由黑 → 深酒紅 → 瓶蓋桃紅 → 一點網站粉紅 → 白；往下捲時整片往上推、最後變白底（JS 依捲動畫） */
+.promo-horizon{position:absolute;inset:0;z-index:0;pointer-events:none;background:#0b0b0c}
+.promo-in{position:relative;z-index:1}
 /* 依網站開場比例：左留 16.78%、右留 12.73%、圖 41.95%、間距 15.35%、文字 42.69%（相對內寬） */
 .promo-in{width:100%;max-width:1600px;margin:0 auto;padding:40px 6%;display:flex;align-items:center;justify-content:center;gap:4%}   /* 藥瓶＋文字整組置中 */
 /* 調整值：圖、字各自上下移（px，正數往下）、圖的寬度（%） */
-.promo{--promo-shot-y:73px;--promo-text-y:60px;--promo-shot-w:47.5%}
+.promo{--promo-shot-y:131px;--promo-text-y:60px;--promo-shot-w:50%}
 .promo-shot{flex:0 1 var(--promo-shot-w)}   /* 兩瓶的畫面放大（原本 48%）：放大畫布本身，瓶子才不會被裁掉 */
 .promo-text{flex:0 1 auto;min-width:0;position:relative;top:var(--promo-text-y)}
 .promo-shot{position:relative;top:var(--promo-shot-y);margin:0;transform-origin:50% 80%;will-change:transform}
@@ -120,7 +121,7 @@ img{display:block}
 .num-card p{margin-top:16px;font-size:clamp(var(--fs-14),1.05vw,var(--fs-16));line-height:var(--lh-body);letter-spacing:var(--ls-body);color:var(--ink-600)}
 .num-card .lines span{display:block}
 /* 產品說明卡片（跟青蛙貼布頁同一套）：小標換成設計師常用快捷鍵的鍵帽；小字每一行字數一樣多 */
-.sheet-wrap{--spec-cpl:17;--spec-lh:1.85;--spec-ls:.04;--spec-fs-k:1.26;--spec-num-k:.88;--spec-unit-k:.68;--spec-key-k:1.35;--spec-gap:23px}
+.sheet-wrap{--spec-cpl:17;--spec-lh:1.85;--spec-ls:.04;--spec-fs-k:1.22;--spec-num-k:.88;--spec-unit-k:.8;--spec-key-k:1.5;--spec-gap:16px}
 .num-card{display:flex;flex-direction:column;gap:var(--spec-gap)}
 .num-card .num b{font-size:calc(clamp(38px,5.6vw,65px) * var(--spec-num-k))}
 .num-card .num span{font-size:calc(clamp(var(--fs-20),1.9vw,var(--fs-28)) * var(--spec-unit-k))}
@@ -370,6 +371,7 @@ img{display:block}
 </section>
 
 <section class="promo" id="promo" aria-label="不累不累丸 產品包裝">
+  <div class="promo-horizon" id="promo-horizon" aria-hidden="true"></div>
   <div class="promo-in">
     <figure class="promo-shot" id="promo-shot">
       <div class="promo-stage" id="promo-stage">
@@ -2288,15 +2290,35 @@ else {
 /* 藥瓶那一區：往下捲時，黑色從最上面一路往下漸層，捲到定位時整片變黑 */
 (() => {
   const el = document.getElementById('promo'); if (!el) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // 減少動態：直接全黑
-  let last = -1, lastE = null; const ex = document.getElementById('explode'), exStage = document.getElementById('stage');   // 3D 拆解的畫面是 sticky 白底，漸層要畫在它上面
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches){ const h = document.getElementById('promo-horizon'); if (h) h.style.background = '#fff'; return; }   // 減少動態：直接白底
+  let last = -1, lastE = null; const ex = document.getElementById('explode'), exStage = document.getElementById('stage');
+  const hz = document.getElementById('promo-horizon');
+  // 拱形漸層的調整值
+  const HZ = window.__hz = {
+    from: 1.5,   // 剛露出來時，黑色拱形最低點的位置（畫面高的幾倍；>1＝整片都還是黑）
+    to: -0.04,    // 捲到定位時停在哪（負數＝已經推到畫面上面外）
+    w: 3,      // 拱形寬（畫面寬的幾倍；越大越平）
+    h: 2.7,      // 拱形高（畫面高的幾倍）
+    dark: 0.72,   // 橢圓裡黑色佔多少（越大彩色邊越窄）
+    band: 1,      // 彩色邊的長度（1＝一路漸層到橢圓外緣）
+    wine: '#4a0b2a', mag: '#ff4d8f', pink: '#fb6291', soft: '#ffd6e4',   // 深酒紅、瓶蓋桃紅、網站粉紅（少量）、淡粉
+    exDark: false,   // 舊的「3D 拆解前面黑色退回白」：藥瓶區已經是白底，不用了
+  };
+  window.__hzRefresh = () => { last = -1; run(); };   // 3D 拆解的畫面是 sticky 白底，漸層要畫在它上面
   const run = () => {
     const r = el.getBoundingClientRect(), vh = innerHeight || 1;
     const p = Math.min(1, Math.max(0, (vh - r.top) / vh));            // 0＝這區剛從下面露出來、1＝頂到畫面最上面
-    // 第一段 → 第二段：不做漸層，藥瓶區直接整片黑，跟開場的黑接在一起（靠往下掉的字過場）
-    if (last !== 'black'){ last = 'black'; el.style.background = '#0b0b0c'; }
-    // 再往下捲到 3D 拆解：黑色從上面接過來，邊往上退，捲到定位時變回白底
-    if (ex){
+    // 第一段 → 第二段：黑色從上面蓋著，底邊是柔和的拱形（黑 → 桃紅 → 白），往下捲時一路往上推，到定位時藥瓶區變白底
+    const H = HZ, k = p < 1 ? p * p * (3 - 2 * p) : 1;                 // 前後慢、中間快
+    const edge = ((1 - k) * H.from + k * H.to) * vh;                    // 黑色拱形最低點（在這一區裡的位置，px）
+    const ry = H.h * vh, rx = H.w * innerWidth, cy = edge - H.dark * ry; // 橢圓：黑色佔中心到 dark，剩下是彩色邊
+    const st = f => (H.dark + (1 - H.dark) * f) * 100;                 // 彩色邊裡的位置 → 橢圓的 %
+    const key = Math.round(cy) + '|' + Math.round(rx) + '|' + Math.round(ry) + '|' + H.dark + H.band;
+    if (key !== last){ last = key;
+      hz.style.background = edge <= -ry * (1 - H.dark) ? '#fff'
+        : `radial-gradient(ellipse ${rx}px ${ry}px at 50% ${cy}px, #0b0b0c 0%, #0b0b0c ${st(0)}%, ${H.wine} ${st(H.band * .22)}%, ${H.mag} ${st(H.band * .5)}%, ${H.pink} ${st(H.band * .7)}%, ${H.soft} ${st(H.band * .86)}%, #ffffff ${st(H.band)}%) , #ffffff`;
+    }
+    if (H.exDark && ex){
       const t = ex.getBoundingClientRect().top, q = Math.min(1, Math.max(0, (vh - t) / (1.8 * vh)));   // 捲更長一段才退完
       const B = 0.8 * vh, E = Math.round((1 - q) * (vh + B) - B);
       if (E !== lastE){ lastE = E; exStage.style.background = E <= -B ? '' : `linear-gradient(to bottom, #0b0b0c ${E}px, #3a3a3d ${E + B * 0.3}px, #b8b8ba ${E + B * 0.7}px, #ffffff ${E + B}px)`; }

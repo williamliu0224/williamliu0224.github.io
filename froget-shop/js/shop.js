@@ -3,9 +3,9 @@
 // 00 商店首頁、01 貼布飛入、02 開場、03 運作原理、04 規格數字、05 貼布構造、06 購買
 // 本檔以 ES module 載入（patch.html 用 type="module"），才能匯入 3D 模組
 
-import { createPouchEntrance } from "./pouchEntrance.js?v=20261201a";
-import { createLayersFx } from "./layersFx.js?v=20261201a";
-import { createScreenPatch } from "./screenPatch.js?v=20261201a";
+import { createPouchEntrance } from "./pouchEntrance.js?v=20261202a";
+import { createLayersFx } from "./layersFx.js?v=20261202a";
+import { createScreenPatch } from "./screenPatch.js?v=20261202a";
 
 // 使用者是否開啟「減少動態效果」
 const reduceMotion = window.matchMedia(
@@ -210,9 +210,9 @@ if (!reduceMotion && flyinSection) {
 // ===== 02 開場：3D 袋子停在左欄商品圖位置，原地緩慢擺動；右欄文字依序滑入 =====
 // 按住袋子左右拖曳可以 360 度旋轉，放開後帶慣性轉一下，再慢慢轉回正面
 const INTRO = {
-  pouchSize: 0.74, // 袋子（連同貼布）的大小：商品圖高度的幾倍（1＝跟商品圖一樣高）
-  offsetX: -0.06, // 整個圖左右移動（-1~1，正數往右）
-  offsetY: 0.105, // 整個圖上下移動（-1~1，正數往上）
+  pouchSize: 0.8, // 袋子（連同貼布）的大小：商品圖高度的幾倍（1＝跟商品圖一樣高）
+  offsetX: -0.02, // 整個圖左右移動（-1~1，正數往右）
+  offsetY: -0.04, // 整個圖上下移動（-1~1，正數往上）
   patchScale: 0.82, // 抽出來的三片貼布整體大小（1＝原本大小）
   fov: 40, // 3D 鏡頭視角（太廣的話袋子停在左邊時會被拉歪）
   from: [0.35, -1.45], // 飛入起點：畫面下方外面（-1~1）
